@@ -197,3 +197,67 @@ transparency or Battery Saver is active. `GlassMotionScreen` shows a read-only "
 with the label and `glassEngineReason(...)`; there is no silent fallback. All tints remain pure
 white or black at low alpha, and the preset preview's former pink/blue/green gradient is now a
 neutral white/black gradient.
+
+## 7. Wave 4: shared recipe, tiers and scroll settings
+
+Text only: this wave adds no images, screenshots or picture assets to the docs or code comments.
+Wave 4 documents the implemented behaviour; it changes no app code, settings, tests or visual
+behaviour. The [README](../README.md) carries the short summary; this file is the detailed recipe.
+
+### Shared recipe and the two tiers
+
+* `Modifier.freeStandingGlass(component, shape)` resolves `GlassRecipes.forComponent` and applies
+  `Modifier.glassSurface` with the toast's fixed luminance reading. Free-standing controls (the nav
+  dock, settings circle, right-edge rail, back-to-top, card menu, detail Back/Open/More) have no
+  recorder of their own and draw over the page behind them.
+* Card chips in the scrolling grid share the `CHIPS` recipe but use the cheap tier by default:
+  `chipEffect = LIGHT` resolves to `TINT_RIM_ONLY`, a neutral wash plus lit rim over the opaque
+  `GlassHost` carrying that card's picture, with no blur, lens or recorder. `chipEffect = FULL`
+  resolves the same component to `LENS_GLASS` when the engine supports it, sampling the host layer
+  through the recipe's blur and refraction. The chip tier is a draw-only choice; click, long-press
+  and semantics behaviour are identical in both tiers.
+* Every surface reads the single `GlassCapability.engine` computed once in `App`, so a tier change
+  reaches all controls in the same frame instead of falling back inside the vendor library.
+
+### Engine capability ladder
+
+| Condition | Engine | Surface kind | Behaviour |
+| --- | --- | --- | --- |
+| API 33+ | `FULL_33` ("Full glass") | `LENS_GLASS` | Colour controls, blur, lens with depth and chromatic setting, lit rim |
+| API 31-32 | `BLUR_31` ("Blur and tint") | `LENS_GLASS` with zero lens numbers | Colour controls and blur, no lens |
+| API 29-30 | `FLAT_29` ("Tint and rim") | `TINT_RIM_ONLY` | Neutral wash and lit rim only, no backdrop pass |
+| Solid preset, Reduce transparency or Battery Saver | `OPAQUE` ("Neutral opaque") | `OPAQUE_NEUTRAL` | Neutral solid fill, no backdrop pass |
+
+The Glass engine settings row reports the active tier with `glassEngineReason(...)`; there is no
+silent fallback. The default background is generated on-device (`GENERATED` / `PETALS`), and there
+is no cloud or Drive sync.
+
+### Scroll and bounce settings
+
+These live under Settings ▸ Liquid glass & motion ▸ Scroll and bounce. Defaults are the values in
+`SettingsRepository`; the UI labels come from `GlassMotionScreen`.
+
+| Setting | Key | Default | UI range / options |
+| --- | --- | --- | --- |
+| Scroll engine | `overscrollMode` | `IOS` | `IOS` custom rubber-band, `SYSTEM` Android edge glow, `OFF` no effect |
+| Rubber-band strength | `overscrollStrength` | 0.55 | 0.2-1 (slider) |
+| Edge limit (max stretch) | `overscrollMaxFraction` | 0.25 | 0.05-0.25 of the viewport (slider) |
+| Fling carry-over | `overscrollFlingShare` | 0.28 | 0.1-0.4 (slider) |
+| Fling bounce cap | `overscrollFlingCapFraction` | 0.12 | 0.04-0.12 of the viewport (slider) |
+| Bounce after fling | `bounceOnFling` | on | switch |
+| Bounce short lists | `bounceShortContent` | on | switch |
+| Bounce sideways | `bounceHorizontal` | on | switch |
+| iOS momentum | `iosMomentum` | off | switch; carries release speed into the settle |
+
+`App` mirrors these values into `IosOverscrollFactory` (with the current motion style's bounce and
+speed), and `OverscrollEngine` selects the active factory: `IOS` uses the rubber-band effect,
+`SYSTEM` leaves the platform glow in place and `OFF` supplies no effect. The read-only Active engine
+row shows `Off`, `System`, a reduced-caps custom rubber-band under Battery Saver, a snap-only
+custom rubber-band under Reduce motion, or the custom rubber-band with its current strength.
+Battery Saver halves strength, edge limit and both fling values; Reduce motion removes the springy
+settle. Reset to defaults restores the table above and turns iOS momentum off.
+
+The CI `check` job guards this structure: it rejects Material 3 Button/Chip imports outside
+`core-ui-glass`, hard-coded coloured fills in app UI controls and the legacy overscroll symbols
+that do not exist in the pinned Compose BOM. The neutral artwork fills, the plain settings rows and
+the fallback-tile gradient are explicit, narrow exceptions.
