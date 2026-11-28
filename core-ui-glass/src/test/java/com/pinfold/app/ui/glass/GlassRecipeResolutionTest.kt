@@ -117,6 +117,7 @@ class GlassRecipeResolutionTest {
             reading = Reading.THEME,
             componentStyle = ComponentGlass.resolve(GlassComponent.CHIPS),
             wash = Color.White,
+            chipEffect = "FULL",
         )
         assertEquals(16.dp, customRecipe.blur)
         assertEquals(0.5f, customRecipe.tint, 0f)

@@ -140,7 +140,7 @@ fun resolveGlassRecipe(
         brightness = luminanceBrightness(lum, preset.brightness),
         contrast = luminanceContrast(lum),
         saturation = preset.saturation,
-        tint = (preset.tint * componentStyle.tintOpacity).coerceIn(0f, 1f),
+        tint = preset.tint * componentStyle.tintOpacity,
     )
 }
 
