@@ -79,6 +79,7 @@ private fun Modifier.glassControl(
     /** Told the control's surround reading (the morph that grows out of a round button carries it on). */
     aroundOut: ((SurroundLuminance?) -> Unit)? = null,
     flatWash: Boolean = false,
+    toastSurface: Boolean = false,
 ): Modifier {
     val backdrop = LocalBackdrop.current
     // Adaptive luminance on: the glass reads the screen around it and turns to suit, its frost,
@@ -113,6 +114,9 @@ private fun Modifier.glassControl(
         }
     }
     val style = if (around != null) GlassSettings.style.adaptiveBase else GlassSettings.style
+    // a toast surface answers the toast's fixed reading, not a recorded one (no layer to restore)
+    val toastLum = toastLuminance
+    val toastStyle = GlassSettings.style
     if (flatWash) {
         return this
             .then(around?.modifier ?: Modifier)
@@ -136,33 +140,42 @@ private fun Modifier.glassControl(
             shape = { shape },
             shadow = null,
             effects = {
-                // the same pressProgress that swells the control thickens its lens while held
-                val p = (highlight.pressProgress + highlight.expandProgress * 0.6f).fastCoerceIn(0f, 1.6f)
-                val lensH = (12f + 6f * p).dp.toPx()
-                val lensA = (24f + 14f * p).dp.toPx()
-                if (around != null) adaptiveGlassEffects(style, around.value, blur.toPx(), lensH, lensA)
-                else glassEffects(style, blur.toPx(), lensH, lensA)
+                if (toastSurface) {
+                    // the toast's own lens and blur, not the control's press-grown ones
+                    adaptiveGlassEffects(toastStyle, toastLum, 12.dp.toPx(), 12.dp.toPx(), 24.dp.toPx())
+                } else {
+                    // the same pressProgress that swells the control thickens its lens while held
+                    val p = (highlight.pressProgress + highlight.expandProgress * 0.6f).fastCoerceIn(0f, 1.6f)
+                    val lensH = (12f + 6f * p).dp.toPx()
+                    val lensA = (24f + 14f * p).dp.toPx()
+                    if (around != null) adaptiveGlassEffects(style, around.value, blur.toPx(), lensH, lensA)
+                    else glassEffects(style, blur.toPx(), lensH, lensA)
+                }
             },
             highlight = {
                 val p = (highlight.pressProgress + highlight.expandProgress).fastCoerceIn(0f, 1f)
-                glassHighlight(style)?.let { h -> h.copy(alpha = (h.alpha * (1f + 0.8f * p)).coerceIn(0f, 1f)) }
+                glassHighlight(if (toastSurface) toastStyle else style)?.let { h -> h.copy(alpha = (h.alpha * (1f + 0.8f * p)).coerceIn(0f, 1f)) }
             },
             layerBlock = { liquidPressTransform(highlight) },
             onDrawSurface = {
-                // tintAt is read here, while drawing, so a colour that follows a pager recomposes nothing
-                val t = tintAt?.invoke() ?: tint
-                if (t.isSpecified) {
-                    // a soft white base first, so the candy comes out vivid over dark and light alike
-                    if (candyBase) drawRect(Color.White.copy(alpha = 0.42f))
-                    drawRect(t, blendMode = BlendMode.Hue)
-                    drawRect(t.copy(alpha = if (candyBase) 0.8f else 0.75f))
-                } else if (around != null && adaptWash) {
-                    drawRect(adaptiveWash(around.value).let { it.copy(alpha = it.alpha * 0.7f) })
+                if (toastSurface) {
+                    drawRect(adaptiveWash(toastLum).glassTint(toastStyle))
+                } else {
+                    // tintAt is read here, while drawing, so a colour that follows a pager recomposes nothing
+                    val t = tintAt?.invoke() ?: tint
+                    if (t.isSpecified) {
+                        // a soft white base first, so the candy comes out vivid over dark and light alike
+                        if (candyBase) drawRect(Color.White.copy(alpha = 0.42f))
+                        drawRect(t, blendMode = BlendMode.Hue)
+                        drawRect(t.copy(alpha = if (candyBase) 0.8f else 0.75f))
+                    } else if (around != null && adaptWash) {
+                        drawRect(adaptiveWash(around.value).let { it.copy(alpha = it.alpha * 0.7f) })
+                    }
+                    if (surface.isSpecified) drawRect(surface.glassTint(style))
+                    // read here, while drawing, so a colour animating in changes pixels and recomposes nothing
+                    val f = fill?.invoke()
+                    if (f != null && f.alpha > 0f) drawRect(f)
                 }
-                if (surface.isSpecified) drawRect(surface.glassTint(style))
-                // read here, while drawing, so a colour animating in changes pixels and recomposes nothing
-                val f = fill?.invoke()
-                if (f != null && f.alpha > 0f) drawRect(f)
             },
         )
         .combinedClickable(
@@ -260,15 +273,18 @@ fun GlassPill(
     tintAt: (() -> Color)? = null,
     tap: Feel? = Feel.Tap,
     flatWash: Boolean = false,
+    toastSurface: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     val candy = tint.isSpecified || tintAt != null
-    val probe = if (candy) InkProbe(Modifier, Color.White) else rememberGlassInk(clear.ink)
+    val probe = if (candy) InkProbe(Modifier, Color.White)
+        else if (toastSurface) InkProbe(Modifier, toastInk(toastLuminance))
+        else rememberGlassInk(clear.ink)
     CompositionLocalProvider(LocalGlassInk provides probe.color) {
         Row(
             modifier
                 .then(probe.modifier)
-                .glassControl(ChromeCapsule, onClick, onLongClick, tint, if (tintAt != null) Color.Unspecified else surface, blur, label, tap = tap, bloom = true, tintAt = tintAt, flatWash = flatWash)
+                .glassControl(ChromeCapsule, onClick, onLongClick, tint, if (tintAt != null) Color.Unspecified else surface, blur, label, tap = tap, bloom = true, tintAt = tintAt, flatWash = flatWash, toastSurface = toastSurface)
                 .height(height)
                 .padding(horizontal = horizontalPadding),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -302,12 +318,13 @@ fun GlassChip(
     label: String? = null,
     ink: Color = clear.ink,
     flatWash: Boolean = false,
+    toastSurface: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
-    CompositionLocalProvider(LocalGlassInk provides ink) {
+    CompositionLocalProvider(LocalGlassInk provides if (toastSurface) toastInk(toastLuminance) else ink) {
         Row(
             modifier
-                .glassControl(Capsule, onClick, onLongClick, Color.Unspecified, surface, blur, label, fill, tap, bloom, adaptWash = false, flatWash = flatWash)
+                .glassControl(Capsule, onClick, onLongClick, Color.Unspecified, surface, blur, label, fill, tap, bloom, adaptWash = false, flatWash = flatWash, toastSurface = toastSurface)
                 .height(height)
                 .padding(contentPadding),
             horizontalArrangement = horizontalArrangement,
@@ -381,10 +398,13 @@ fun GlassCircle(
     ink: Color = Color.Unspecified,
     tap: Feel? = Feel.Tap,
     flatWash: Boolean = false,
+    toastSurface: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     // over a document the glyph takes dark or white ink from the page around it, as the old app's
-    val probe = if (tint.isSpecified) InkProbe(Modifier, Color.White) else rememberGlassInk(if (ink.isSpecified) ink else clear.ink)
+    val probe = if (tint.isSpecified) InkProbe(Modifier, Color.White)
+        else if (toastSurface) InkProbe(Modifier, toastInk(toastLuminance))
+        else rememberGlassInk(if (ink.isSpecified) ink else clear.ink)
     // where it is, so a menu it opens can grow out of it (MorphButtonSurface) and it can step aside meanwhile
     var at by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val glyph by androidx.compose.runtime.rememberUpdatedState(content)
@@ -407,7 +427,7 @@ fun GlassCircle(
                 // stepped aside while its glass is a menu: not drawn at all (a layer's alpha alone left it in
                 // the copy of the screen the menu's glass bends, where the lens smeared its glyph)
                 .drawWithContent { if (at?.let { MorphAnchors.hides(it) } != true) drawContent() }
-                .size(size).glassControl(CircleShape, onClick, onLongClick, tint, surface, 2.dp, label, tap = tap, bloom = true, candyBase = false, aroundOut = { around[0] = it }, flatWash = flatWash),
+                .size(size).glassControl(CircleShape, onClick, onLongClick, tint, surface, 2.dp, label, tap = tap, bloom = true, candyBase = false, aroundOut = { around[0] = it }, flatWash = flatWash, toastSurface = toastSurface),
             contentAlignment = Alignment.Center,
         ) { content() }
     }

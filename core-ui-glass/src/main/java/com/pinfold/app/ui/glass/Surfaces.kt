@@ -51,6 +51,7 @@ fun Modifier.glass(
     luminance: GlassLuminance? = null,
     scaleByStyle: Boolean = true,
     tintWash: Boolean = true,
+    luminanceValue: Float? = null,
 ): Modifier {
     val backdrop = LocalBackdrop.current
     val style = styleOverride ?: GlassSettings.style
@@ -65,6 +66,15 @@ fun Modifier.glass(
         highlight = { glassHighlight(style) },
         onDrawBackdrop = luminance.recorder,
         onDrawSurface = { drawRect(adaptiveWash(luminance.value).surfaceWash()) },
+    )
+    // The toast recipe with a fixed reading: same effects and wash, without a per-surface recorder.
+    if (luminanceValue != null && luminance == null) return drawBackdrop(
+        backdrop = backdrop,
+        shape = { shape },
+        shadow = null,
+        effects = { adaptiveGlassEffects(effectStyle, luminanceValue, blur.toPx(), lensHeight.toPx(), lensAmount.toPx()) },
+        highlight = { glassHighlight(style) },
+        onDrawSurface = { drawRect(adaptiveWash(luminanceValue).glassTint(style)) },
     )
     // Adaptive luminance on: a still surface (a bar, a panel, a sheet) takes its frost and light
     // from what is around it. It keeps its own wash: what is written on it is in the theme's ink.

@@ -169,14 +169,16 @@ fun LightGlassChip(
     contentDescription: String? = null,
     icon: (@Composable () -> Unit)? = null,
     flat: Boolean = false,
+    toast: Boolean = false,
     content: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val desc = contentDescription
-    val ink = SavelinGlass.ink
+    val ink = if (toast) toastInk(toastLuminance) else SavelinGlass.ink
     Row(
         modifier
             .then(
-                if (flat) Modifier.homeToastGlass(shape, wash ?: SavelinGlass.wash, flat = true)
+                if (toast) Modifier.toastGlass(shape)
+                else if (flat) Modifier.homeToastGlass(shape, wash ?: SavelinGlass.wash, flat = true)
                 else if (wash != null) Modifier.homeToastGlass(shape, wash)
                 else SavelinGlass.modifierFor(GlassComponent.CHIPS, shape)
             )
