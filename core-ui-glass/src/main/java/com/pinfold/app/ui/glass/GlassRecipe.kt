@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.highlight.Highlight
+import com.pinfold.app.ui.glass.theme.clear
 
 /** The capabilities the installed Android version (or power save) actually give a glass surface. */
 @Immutable
