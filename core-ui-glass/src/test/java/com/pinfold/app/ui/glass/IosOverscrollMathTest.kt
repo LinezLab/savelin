@@ -77,10 +77,11 @@ class IosOverscrollMathTest {
             IosOverscrollConfig(coefficient = 0.55f, maxFraction = 0.25f),
         )
         val effect = IosOverscrollEffect(IosOverscrollFactory, initialViewportPx = 1000f)
-        val scope = FakeScrollScope(Float.MAX_VALUE)
+        val scope = FakeScrollScope(0f)
 
         val first = effect.applyToScroll(Offset(0f, 100f), NestedScrollSource.UserInput, scope::consume)
         assertEquals(100f, first.y, 0f)
+        assertEquals(100f, scope.lastRequest, 0f)
         assertEquals(1, scope.calls)
 
         val second = effect.applyToScroll(Offset(0f, -40f), NestedScrollSource.UserInput, scope::consume)
@@ -88,6 +89,7 @@ class IosOverscrollMathTest {
         assertEquals(0f, scope.lastRequest, 0f)
         assertEquals(2, scope.calls)
 
+        scope.max = Float.MAX_VALUE
         val third = effect.applyToScroll(Offset(0f, -80f), NestedScrollSource.UserInput, scope::consume)
         assertEquals(-80f, third.y, 0f)
         assertEquals(-20f, scope.lastRequest, 0f)
@@ -117,7 +119,7 @@ class IosOverscrollMathTest {
     }
 }
 
-private class FakeScrollScope(private val max: Float) : ScrollScope {
+private class FakeScrollScope(var max: Float) : ScrollScope {
     var offset = 0f
         private set
     var calls = 0

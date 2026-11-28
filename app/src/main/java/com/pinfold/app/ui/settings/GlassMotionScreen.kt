@@ -32,7 +32,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.pinfold.app.ui.components.AppIcons
 import com.pinfold.app.ui.components.iosHorizontalScroll
+import com.pinfold.app.ui.components.iosVerticalScroll
 import com.pinfold.app.ui.components.GlassDropdown
+import com.pinfold.app.ui.background.rememberPowerSaveMode
 import com.pinfold.app.ui.glass.GlassCapability
 import com.pinfold.app.ui.glass.GlassChip
 import com.pinfold.app.ui.glass.GlassCircle
@@ -58,6 +60,15 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
     val settings by viewModel.settings.collectAsState()
     var glassFine by remember { mutableStateOf(false) }
     var motionFine by remember { mutableStateOf(false) }
+    var bounceFine by remember { mutableStateOf(false) }
+    val powerSave = rememberPowerSaveMode()
+    val activeEngine = when {
+        settings.overscrollMode == "OFF" -> "Off — no overscroll effect"
+        settings.overscrollMode == "SYSTEM" -> "System — Android edge glow"
+        powerSave -> "Custom rubber-band — reduced caps (Battery Saver)"
+        settings.reduceMotion -> "Custom rubber-band — snap only (Reduce motion)"
+        else -> "Custom iOS rubber-band · c=" + settings.overscrollStrength
+    }
     val style = GlassSettings.style
     val motion = MotionSettings.style
     val materialName = GlassStyle.Named.firstOrNull { it.second == style }?.first ?: "Custom"
@@ -163,6 +174,49 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
             }
         }
 
+        SettingsSection("SCROLL AND BOUNCE") {
+            SettingsCard {
+                SettingsChoiceRow(
+                    icon = AppIcons.Motion,
+                    tileColor = Candy.Sky,
+                    title = "Scroll engine",
+                    subtitle = settings.overscrollMode,
+                    options = listOf("IOS", "SYSTEM", "OFF"),
+                    onSelect = { viewModel.setSetting("overscrollMode", it) },
+                )
+                ExpandableRow(title = "Fine tune bounce", icon = AppIcons.Filter, expanded = bounceFine, onToggle = { bounceFine = !bounceFine })
+                if (bounceFine) {
+                    FineSlider("Rubber-band strength", settings.overscrollStrength, 0.2f..1f) { viewModel.setSetting("overscrollStrength", it) }
+                    FineSlider("Edge limit", settings.overscrollMaxFraction, 0.05f..0.25f) { viewModel.setSetting("overscrollMaxFraction", it) }
+                    FineSlider("Fling carry-over", settings.overscrollFlingShare, 0.1f..0.4f) { viewModel.setSetting("overscrollFlingShare", it) }
+                    FineSlider("Fling bounce cap", settings.overscrollFlingCapFraction, 0.04f..0.12f) { viewModel.setSetting("overscrollFlingCapFraction", it) }
+                }
+                SettingsRow(AppIcons.Refetch, Candy.Mint, "Bounce after fling", trailing = {
+                    GlassSwitch(settings.bounceOnFling) { viewModel.setSetting("bounceOnFling", it) }
+                })
+                SettingsRow(AppIcons.Compact, Candy.Mint, "Bounce short lists", trailing = {
+                    GlassSwitch(settings.bounceShortContent) { viewModel.setSetting("bounceShortContent", it) }
+                })
+                SettingsRow(AppIcons.Transitions, Candy.Mint, "Bounce sideways", trailing = {
+                    GlassSwitch(settings.bounceHorizontal) { viewModel.setSetting("bounceHorizontal", it) }
+                })
+                SettingsRow(AppIcons.Speed, Candy.Mint, "iOS momentum", "Carry release speed into the settle", trailing = {
+                    GlassSwitch(settings.iosMomentum) { viewModel.setSetting("iosMomentum", it) }
+                })
+                SettingsRow(AppIcons.Info, Candy.Sky, "Active engine", subtitle = activeEngine, trailing = {})
+            }
+            SettingsCard {
+                Text("Live preview — drag to the edge", style = MaterialTheme.typography.bodySmall, color = clear.onGlassSoft)
+                Box(Modifier.fillMaxWidth().height(140.dp).iosVerticalScroll(rememberScrollState())) {
+                    androidx.compose.foundation.layout.Column {
+                        repeat(14) { index ->
+                            Text("Row ${index + 1}", style = MaterialTheme.typography.bodyMedium, color = clear.onGlass, modifier = Modifier.padding(vertical = 10.dp))
+                        }
+                    }
+                }
+            }
+        }
+
         SettingsSection("SCREEN TRANSITIONS") {
             SettingsCard {
                 GlassDropdown(
@@ -186,6 +240,15 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
             SettingsRow(icon = AppIcons.Undo, tileColor = Candy.Tomato, title = "Reset to defaults", onClick = {
                 GlassSettings.update(context, GlassStyle.Default)
                 MotionSettings.update(context, MotionStyle.Normal)
+                viewModel.setSetting("overscrollMode", "IOS")
+                viewModel.setSetting("overscrollStrength", 0.55f)
+                viewModel.setSetting("overscrollMaxFraction", 0.25f)
+                viewModel.setSetting("overscrollFlingShare", 0.28f)
+                viewModel.setSetting("overscrollFlingCapFraction", 0.12f)
+                viewModel.setSetting("bounceOnFling", true)
+                viewModel.setSetting("bounceShortContent", true)
+                viewModel.setSetting("bounceHorizontal", true)
+                viewModel.setSetting("iosMomentum", false)
             })
         }
     }

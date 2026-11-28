@@ -67,11 +67,9 @@ internal fun rememberIosFlingBehavior(reduceMotion: Boolean = MotionSettings.red
     }
 }
 
+/** Reads the factory supplied by App: IOS custom, SYSTEM platform effect, OFF no effect. */
 @Composable
-internal fun rememberIosOverscrollEffect(reduceMotion: Boolean = MotionSettings.reduceMotion): OverscrollEffect? {
-    val effect = rememberOverscrollEffect()
-    return if (reduceMotion) null else effect
-}
+internal fun rememberIosOverscrollEffect(): OverscrollEffect? = rememberOverscrollEffect()
 
 @Composable
 internal fun Modifier.iosVerticalScroll(
@@ -79,7 +77,7 @@ internal fun Modifier.iosVerticalScroll(
     reduceMotion: Boolean = MotionSettings.reduceMotion,
 ): Modifier = verticalScroll(
     state = state,
-    overscrollEffect = rememberIosOverscrollEffect(reduceMotion),
+    overscrollEffect = rememberIosOverscrollEffect(),
     flingBehavior = rememberIosFlingBehavior(reduceMotion),
 )
 
@@ -89,6 +87,6 @@ internal fun Modifier.iosHorizontalScroll(
     reduceMotion: Boolean = MotionSettings.reduceMotion,
 ): Modifier = horizontalScroll(
     state = state,
-    overscrollEffect = rememberIosOverscrollEffect(reduceMotion),
+    overscrollEffect = rememberIosOverscrollEffect(),
     flingBehavior = rememberIosFlingBehavior(reduceMotion),
 )

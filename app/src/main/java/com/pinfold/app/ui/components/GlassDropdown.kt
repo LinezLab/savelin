@@ -78,8 +78,8 @@ fun GlassChoicePopUp(
         val appear = rememberSpringAppear()
         Box(Modifier.fillMaxSize().padding(16.dp)) {
             Box(Modifier.fillMaxSize().clickable(onClick = onDismiss))
-            Column(
-                Modifier.heightIn(max = 420.dp).iosVerticalScroll(rememberScrollState())
+            Box(
+                Modifier.heightIn(max = 420.dp)
                     .align(Alignment.BottomCenter).fillMaxWidth()
                     .floatingLayer {
                         val p = appear.value.coerceIn(0f, 1f)
@@ -92,23 +92,25 @@ fun GlassChoicePopUp(
                     .then(SavelinGlass.popupModifier(RoundedRectangle(22.dp)))
                     .padding(10.dp),
             ) {
-                Text(
-                    title.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = SavelinGlass.inkSoft,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-                options.forEachIndexed { i, option ->
-                    val row = rememberMenuRow(i)
-                    Row(
-                        Modifier.fillMaxWidth().height(52.dp).revealRow(row)
-                            .pressable(onClick = { onSelect(option) })
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(displayOption(option), color = SavelinGlass.ink, modifier = Modifier.weight(1f))
-                        if (option == selected) {
-                            AppIcons.Icon(AppIcons.Selected, "Selected", tint = SavelinGlass.ink, size = 20.dp)
+                Column(Modifier.iosVerticalScroll(rememberScrollState())) {
+                    Text(
+                        title.uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = SavelinGlass.inkSoft,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                    options.forEachIndexed { i, option ->
+                        val row = rememberMenuRow(i)
+                        Row(
+                            Modifier.fillMaxWidth().height(52.dp).revealRow(row)
+                                .pressable(onClick = { onSelect(option) })
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(displayOption(option), color = SavelinGlass.ink, modifier = Modifier.weight(1f))
+                            if (option == selected) {
+                                AppIcons.Icon(AppIcons.Selected, "Selected", tint = SavelinGlass.ink, size = 20.dp)
+                            }
                         }
                     }
                 }

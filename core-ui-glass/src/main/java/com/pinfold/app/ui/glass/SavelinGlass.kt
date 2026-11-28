@@ -273,7 +273,7 @@ fun SavelinGlassDialog(
                     .background(Color.Black.copy(alpha = if (c.dark) 0.42f else 0.22f))
                     .clickable(remember { MutableInteractionSource() }, null) { if (dismissible) onDismiss() },
             )
-            Column(
+            Box(
                 Modifier
                     .padding(24.dp)
                     .widthIn(max = 420.dp)
@@ -288,35 +288,39 @@ fun SavelinGlassDialog(
                     .then(SavelinGlass.popupModifier(RoundedRectangle(28.dp)))
                     .clickable(remember { MutableInteractionSource() }, null) {}
                     .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (title != null) {
-                    Text(title, style = ClearType.Headline, color = resolvedInk, modifier = Modifier.revealRow(contentReveal))
-                }
-                Column(Modifier.revealRow(contentReveal).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { content() }
-                if (confirm != null || dismiss != null) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                    ) {
-                        if (dismiss != null) {
-                            GlassPillButton(onClick = { (onDismissButton ?: onDismiss)() }, height = 46.dp, modifier = Modifier.revealRow(dismissReveal)) {
-                                Text(dismiss, style = ClearType.BodyStrong, color = resolvedInk, maxLines = 1)
+                Column(
+                    Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (title != null) {
+                        Text(title, style = ClearType.Headline, color = resolvedInk, modifier = Modifier.revealRow(contentReveal))
+                    }
+                    Column(Modifier.revealRow(contentReveal).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { content() }
+                    if (confirm != null || dismiss != null) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                        ) {
+                            if (dismiss != null) {
+                                GlassPillButton(onClick = { (onDismissButton ?: onDismiss)() }, height = 46.dp, modifier = Modifier.revealRow(dismissReveal)) {
+                                    Text(dismiss, style = ClearType.BodyStrong, color = resolvedInk, maxLines = 1)
+                                }
                             }
-                        }
-                        if (confirm != null) {
-                            GlassPillButton(
-                                onClick = { if (confirmEnabled) latest() },
-                                height = 46.dp,
-                                modifier = Modifier.revealRow(confirmReveal),
-                                tap = if (confirmEnabled) Feel.Tap else null,
-                            ) {
-                                Text(
-                                    confirm,
-                                    style = ClearType.BodyStrong,
-                                    color = if (!confirmEnabled) c.onGlassSoft else if (destructive) com.pinfold.app.ui.glass.theme.Candy.Tomato else resolvedInk,
-                                    maxLines = 1,
-                                )
+                            if (confirm != null) {
+                                GlassPillButton(
+                                    onClick = { if (confirmEnabled) latest() },
+                                    height = 46.dp,
+                                    modifier = Modifier.revealRow(confirmReveal),
+                                    tap = if (confirmEnabled) Feel.Tap else null,
+                                ) {
+                                    Text(
+                                        confirm,
+                                        style = ClearType.BodyStrong,
+                                        color = if (!confirmEnabled) c.onGlassSoft else if (destructive) com.pinfold.app.ui.glass.theme.Candy.Tomato else resolvedInk,
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                     }
