@@ -198,6 +198,20 @@ class GlassRecipeResolutionTest {
     }
 
     @Test
+    fun engineNamesAndReasonsAreExplicit() {
+        assertEquals("Full glass", GlassEngine.FULL_33.label)
+        assertEquals("Blur and tint", GlassEngine.BLUR_31.label)
+        assertEquals("Tint and rim", GlassEngine.FLAT_29.label)
+        assertEquals("Neutral opaque", GlassEngine.OPAQUE.label)
+        assertTrue(glassEngineReason(GlassEngine.FULL_33, false, false, false, 34).startsWith("Android 34:"))
+        assertTrue(glassEngineReason(GlassEngine.BLUR_31, false, false, false, 32).contains("no lens"))
+        assertTrue(glassEngineReason(GlassEngine.FLAT_29, false, false, false, 30).contains("rim only"))
+        assertTrue(glassEngineReason(GlassEngine.OPAQUE, false, false, true, 34).startsWith("Solid preset"))
+        assertTrue(glassEngineReason(GlassEngine.OPAQUE, false, true, false, 34).startsWith("Reduce transparency"))
+        assertTrue(glassEngineReason(GlassEngine.OPAQUE, true, false, false, 34).startsWith("Battery Saver"))
+    }
+
+    @Test
     fun solidAndPowerSaveForceOpaque() {
         val solid = resolveGlassRecipe(
             preset = GlassStyle.Solid,

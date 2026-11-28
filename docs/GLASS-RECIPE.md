@@ -158,3 +158,42 @@ Match-buttons and override resolution through `ComponentGlass.resolve`; chip-eff
 the four engines; and Solid / reduced transparency forcing opaque. No Android runtime is required.
 Compilation, lint, unit tests and the universal build are verified by CI on each pushed commit because
 Gradle is not run locally.
+
+## 6. Wave 2: controls, backdrops and capability
+
+Wave 2 applies the immutable recipe to free-standing controls and makes the active tier visible.
+
+Free-standing surfaces (drawn directly over the page, grid or artwork) use
+`Modifier.freeStandingGlass(component, shape)`, which calls `GlassRecipes.forComponent` and
+`Modifier.glassSurface`. The nav dock is `NAVIGATION` with a morphing `RoundedCornerShape`; the
+settings circle, right-edge rail and back-to-top are `NAVIGATION` with `Capsule`; the card menu is
+`POPUPS` with `RoundedRectangle(24.dp)` and keeps its `floatingLayer`; the detail Back, Open and More
+buttons are `BUTTONS` with `Capsule`. Press bubbles stay circular draws and every click, long press,
+state and semantics node is unchanged: these modifiers are draw-only.
+
+Card chips in the scrolling grid resolve the `CHIPS` recipe. With `chipEffect = LIGHT` (the default)
+the recipe is `TINT_RIM_ONLY`: the chip paints the neutral wash and lit rim over the opaque
+`GlassHost` layer holding that card's own picture, with no lens, blur or recorder of its own. With
+`chipEffect = FULL` the same recipe becomes `LENS_GLASS` and the chip samples that host layer through
+the recipe's blur and refraction. This wires the previously dead `ComponentGlass.chipEffect` flag.
+`GlassCircle` and the two round card chips now use kyant `Capsule` instead of foundation
+`CircleShape`: the lens shader accepts rounded/corner-based shapes and silently skips circles on
+API 33+, so a round control previously had no refraction while the toast did.
+
+Backdrop plumbing uses the existing `GlassLayer` (a `rememberLayerBackdrop` plus a
+`rememberCombinedBackdrop`, no `graphicsLayer`): `DetailScreen` records its artwork and metadata as
+content and draws the bottom controls in `above`; `SettingsScaffold` puts its scrolling body in
+content and its Back/title row in `above`; the Glass Motion preset preview puts its neutral gradient
+in content and the glass sample in `above`. Home cards keep their opaque `GlassHost`, and the app's
+chrome layer is untouched. The `GlassStage` `CompositingStrategy.Offscreen` wrappers removed in
+`9189d94` are not restored, and no raw canvas `save`/`restore` or new `layer.record` is added.
+
+Capability state lives in `GlassCapability` (`core-ui-glass/.../GlassRecipe.kt`). App computes it once
+from `rememberPowerSaveMode()`, the stored `reduceTransparency` setting and the active preset, then
+`GlassRecipes` and `homeToastGlass` read `GlassCapability.engine` instead of calling `glassEngineFor`
+at each surface. The tiers are FULL_33 (colour, blur, lens, rim), BLUR_31 (colour and blur, no
+lens), FLAT_29 (tint and rim), and OPAQUE (a neutral solid fill) when the Solid preset, Reduce
+transparency or Battery Saver is active. `GlassMotionScreen` shows a read-only "Glass engine" row
+with the label and `glassEngineReason(...)`; there is no silent fallback. All tints remain pure
+white or black at low alpha, and the preset preview's former pink/blue/green gradient is now a
+neutral white/black gradient.

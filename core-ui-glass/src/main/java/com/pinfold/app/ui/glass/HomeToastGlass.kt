@@ -13,7 +13,7 @@ fun Modifier.homeToastGlass(
     luminance: GlassLuminance? = null,
     flat: Boolean = false,
 ): Modifier {
-    val engine = glassEngineFor(android.os.Build.VERSION.SDK_INT)
+    val engine = GlassCapability.engine
     val recipe = resolveGlassRecipe(
         preset = GlassSettings.style,
         component = GlassComponent.SNACKBARS_TOOLTIPS,
@@ -21,7 +21,7 @@ fun Modifier.homeToastGlass(
         engine = engine,
         reading = if (flat) Reading.NONE else if (luminance != null) Reading.RECORDER else Reading.NONE,
         wash = wash,
-    ).copy(kind = if (flat) SurfaceKind.TINT_RIM_ONLY else SurfaceKind.LENS_GLASS)
+    ).let { if (flat) it.copy(kind = SurfaceKind.TINT_RIM_ONLY) else it }
     return this.glassSurface(recipe, luminance)
 }
 

@@ -3,6 +3,9 @@ package com.pinfold.app.ui.glass
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -13,7 +16,58 @@ import com.pinfold.app.ui.glass.theme.clear
 
 /** The capabilities the installed Android version (or power save) actually give a glass surface. */
 @Immutable
-enum class GlassEngine { FULL_33, BLUR_31, FLAT_29, OPAQUE }
+enum class GlassEngine(val label: String) {
+    FULL_33("Full glass"),
+    BLUR_31("Blur and tint"),
+    FLAT_29("Tint and rim"),
+    OPAQUE("Neutral opaque"),
+}
+
+/**
+ * The one runtime capability state. App computes it from the SDK level, Battery Saver and the stored
+ * Reduce transparency setting; every recipe reads it during composition, so a tier change reaches all
+ * surfaces in the same frame instead of silently falling back inside the vendor library.
+ */
+object GlassCapability {
+    private val sdk = android.os.Build.VERSION.SDK_INT
+    var engine: GlassEngine by mutableStateOf(glassEngineFor(sdk))
+        private set
+    var powerSave: Boolean by mutableStateOf(false)
+        private set
+    var reduceTransparency: Boolean by mutableStateOf(false)
+        private set
+
+    fun update(powerSave: Boolean, reduceTransparency: Boolean, preset: GlassStyle = GlassSettings.style) {
+        this.powerSave = powerSave
+        this.reduceTransparency = reduceTransparency
+        engine = glassEngineFor(sdk, opaque = powerSave || reduceTransparency, solid = preset == GlassStyle.Solid)
+    }
+
+    val reason: String @Composable get() = glassEngineReason(
+        engine = engine,
+        powerSave = powerSave,
+        reduceTransparency = reduceTransparency,
+        solid = GlassSettings.style == GlassStyle.Solid,
+        sdkInt = sdk,
+    )
+}
+
+/** A read-only explanation of why a tier is active; no surface may fall back without saying so. */
+fun glassEngineReason(
+    engine: GlassEngine,
+    powerSave: Boolean,
+    reduceTransparency: Boolean,
+    solid: Boolean,
+    sdkInt: Int,
+): String = when {
+    solid -> "Solid preset: neutral solid fills, no backdrop pass"
+    reduceTransparency -> "Reduce transparency: neutral solid fills, no backdrop pass"
+    powerSave -> "Battery Saver: neutral solid fills, no backdrop pass"
+    engine == GlassEngine.FULL_33 -> "Android $sdkInt: colour, blur, lens and lit rim"
+    engine == GlassEngine.BLUR_31 -> "Android $sdkInt: colour and blur, no lens"
+    engine == GlassEngine.FLAT_29 -> "Android $sdkInt: neutral tint and rim only"
+    else -> "Neutral solid fills, no backdrop pass"
+}
 
 /** Where a surface gets its luminance reading. */
 @Immutable
@@ -156,12 +210,12 @@ object GlassRecipes {
             preset = preset,
             component = GlassComponent.SNACKBARS_TOOLTIPS,
             shape = shape,
-            engine = glassEngineFor(android.os.Build.VERSION.SDK_INT),
+            engine = GlassCapability.engine,
             reading = Reading.FIXED_TOAST,
             luminanceValue = lum,
             wash = clear.glass,
             ink = toastInk(lum),
-        ).copy(kind = SurfaceKind.LENS_GLASS)
+        )
     }
 
     @Composable
@@ -175,14 +229,17 @@ object GlassRecipes {
         opaque: Boolean = false,
     ): GlassRecipe {
         val style = ComponentGlass.resolve(component, override)
+        // A free-standing control has no recorder of its own: it uses the toast's fixed reading so
+        // its colour and tint answer the same luminance as the toast beside it.
+        val fixed = luminanceValue ?: toastLuminance
         return resolveGlassRecipe(
             preset = GlassSettings.style,
             component = component,
             shape = shape,
-            engine = glassEngineFor(android.os.Build.VERSION.SDK_INT),
-            reading = if (luminanceValue == null) Reading.THEME else Reading.FIXED_TOAST,
+            engine = GlassCapability.engine,
+            reading = Reading.FIXED_TOAST,
             componentStyle = style,
-            luminanceValue = luminanceValue,
+            luminanceValue = fixed,
             wash = clear.glass,
             ink = if (style.contentColor == 0L) ink else style.contentColorOr(ink),
             pressBoost = pressBoost,
@@ -200,18 +257,18 @@ fun rememberToastRecipe(luminance: GlassLuminance?): GlassRecipe {
         preset = preset,
         component = GlassComponent.SNACKBARS_TOOLTIPS,
         shape = Capsule,
-        engine = glassEngineFor(android.os.Build.VERSION.SDK_INT),
+        engine = GlassCapability.engine,
         reading = if (luminance != null) Reading.RECORDER else Reading.FIXED_TOAST,
         luminanceValue = if (luminance != null) lum else toastLuminance,
         wash = clear.glass,
         ink = adaptiveInk(luminance, clear.ink),
-    ).copy(kind = SurfaceKind.LENS_GLASS)
+    )
 }
 
 /** Draws an immutable recipe. The luminance instance is supplied by the call site that created it. */
 @Composable
 fun Modifier.glassSurface(recipe: GlassRecipe, luminance: GlassLuminance? = null): Modifier = when (recipe.kind) {
-    SurfaceKind.OPAQUE_NEUTRAL -> this.background(recipe.wash)
+    SurfaceKind.OPAQUE_NEUTRAL -> this.background(if (clear.dark) Color.Black else Color.White)
     SurfaceKind.TINT_RIM_ONLY -> this.wash(recipe.shape, recipe.wash)
     SurfaceKind.LENS_GLASS -> this.glass(
         shape = recipe.shape,
@@ -224,3 +281,8 @@ fun Modifier.glassSurface(recipe: GlassRecipe, luminance: GlassLuminance? = null
         scaleByStyle = false,
     )
 }
+
+/** A resolved surface for a control floating over a page: no recorder, no tap handling of its own. */
+@Composable
+fun Modifier.freeStandingGlass(component: GlassComponent, shape: Shape = Capsule): Modifier =
+    this.glassSurface(GlassRecipes.forComponent(component, shape))
