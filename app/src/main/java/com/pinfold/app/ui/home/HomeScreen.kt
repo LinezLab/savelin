@@ -65,6 +65,7 @@ import com.pinfold.app.ui.components.ReminderPickerDialog
 import com.pinfold.app.ui.components.rememberIosFlingBehavior
 import com.pinfold.app.ui.components.rememberIosOverscrollEffect
 import com.pinfold.app.ui.components.shareText
+import com.pinfold.app.ui.glass.Capsule
 import com.pinfold.app.ui.glass.GlassChip
 import com.pinfold.app.ui.glass.GlassCircle
 import com.pinfold.app.ui.glass.GlassHost
@@ -364,7 +365,7 @@ private fun BookmarkCard(
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (bookmark.platform.lowercase() in setOf("youtube", "tiktok", "vimeo")) {
                             LightGlassChip(
-                                shape = CircleShape,
+                                shape = Capsule,
                                 contentDescription = "Play video",
                                 toast = true,
                             ) {
@@ -373,7 +374,7 @@ private fun BookmarkCard(
                         }
                         if (bookmark.isImportant || hasReminder) {
                             LightGlassChip(
-                                shape = CircleShape,
+                                shape = Capsule,
                                 contentDescription = "Bookmark status",
                                 toast = true,
                             ) {

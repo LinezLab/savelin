@@ -98,7 +98,10 @@ import com.pinfold.app.ui.components.GlassMenuOverlay
 import com.pinfold.app.ui.components.ReminderPickerDialog
 import com.pinfold.app.ui.components.shareText
 import com.pinfold.app.ui.glass.Feel
-import com.pinfold.app.ui.glass.toastGlass
+import com.pinfold.app.ui.glass.Capsule
+import com.pinfold.app.ui.glass.GlassComponent
+import com.pinfold.app.ui.glass.GlassLayer
+import com.pinfold.app.ui.glass.freeStandingGlass
 import androidx.compose.animation.core.animateFloatAsState
 import com.pinfold.app.ui.glass.IosMotion
 import com.pinfold.app.ui.glass.GlassTextField
@@ -317,6 +320,9 @@ fun DetailScreen(
                 })
             },
     ) {
+        GlassLayer(
+            modifier = Modifier.fillMaxSize(),
+            content = {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val naturalHeight = maxWidth / aspect
             val heroHeight = minOf(naturalHeight, maxHeight * 0.72f)
@@ -388,7 +394,8 @@ fun DetailScreen(
         ) {
             StickySonilLogo()
         }
-
+            },
+            above = {
         Row(
             Modifier.align(Alignment.BottomCenter)
                 .navigationBarsPadding()
@@ -426,6 +433,8 @@ fun DetailScreen(
                 onClick = { menuOpen = true },
             )
         }
+            },
+        )
 
         if (menuOpen) {
             GlassMenuOverlay(
@@ -628,7 +637,7 @@ private fun OverlayOpenText(
         Modifier
             .widthIn(min = DETAIL_GLYPH_BUTTON_SIZE)
             .heightIn(min = DETAIL_GLYPH_BUTTON_SIZE)
-            .toastGlass()
+            .freeStandingGlass(GlassComponent.BUTTONS, Capsule)
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .combinedClickable(
                 interactionSource = source,
@@ -764,7 +773,7 @@ private fun BareGlyph(
     val dark = clear.dark
     Box(
         Modifier.size(size)
-            .toastGlass()
+            .freeStandingGlass(GlassComponent.BUTTONS, Capsule)
             .drawBehind {
                 drawRoundRect(
                     color = Color.White.copy(alpha = if (pressed) {

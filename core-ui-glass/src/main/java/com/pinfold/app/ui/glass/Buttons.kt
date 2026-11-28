@@ -11,6 +11,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -115,13 +116,19 @@ private fun Modifier.glassControl(
     }
     val style = if (around != null) GlassSettings.style.adaptiveBase else GlassSettings.style
     // a toast surface answers the toast's fixed reading, not a recorded one (no layer to restore)
-    val toastLum = toastLuminance
+    val toastRecipe = GlassRecipes.toastFixed(shape)
+    val toastLum = toastRecipe.luminanceValue ?: toastLuminance
     val toastStyle = GlassSettings.style
-    if (flatWash) {
+    // Battery Saver, Solid and Reduce transparency force a neutral solid fill with no backdrop pass
+    val opaqueSurface = toastSurface && toastRecipe.kind == SurfaceKind.OPAQUE_NEUTRAL
+    if (flatWash || opaqueSurface) {
         return this
             .then(around?.modifier ?: Modifier)
             .graphicsLayer { liquidPressTransform(highlight) }
-            .wash(shape, if (surface.isSpecified) surface else clear.glass)
+            .let {
+                if (opaqueSurface) it.background(if (clear.dark) Color.Black else Color.White)
+                else it.wash(shape, if (surface.isSpecified) surface else clear.glass)
+            }
             .combinedClickable(
                 interactionSource = source,
                 indication = null,
@@ -141,8 +148,14 @@ private fun Modifier.glassControl(
             shadow = null,
             effects = {
                 if (toastSurface) {
-                    // the toast's own lens and blur, not the control's press-grown ones
-                    adaptiveGlassEffects(toastStyle, toastLum, 12.dp.toPx(), 12.dp.toPx(), 24.dp.toPx())
+                    // the shared toast recipe's blur and lens, not the control's press-grown ones
+                    adaptiveGlassEffects(
+                        toastStyle,
+                        toastLum,
+                        toastRecipe.blur.toPx(),
+                        toastRecipe.refractionHeight.toPx(),
+                        toastRecipe.refractionAmount.toPx(),
+                    )
                 } else {
                     // the same pressProgress that swells the control thickens its lens while held
                     val p = (highlight.pressProgress + highlight.expandProgress * 0.6f).fastCoerceIn(0f, 1.6f)
@@ -427,7 +440,7 @@ fun GlassCircle(
                 // stepped aside while its glass is a menu: not drawn at all (a layer's alpha alone left it in
                 // the copy of the screen the menu's glass bends, where the lens smeared its glyph)
                 .drawWithContent { if (at?.let { MorphAnchors.hides(it) } != true) drawContent() }
-                .size(size).glassControl(CircleShape, onClick, onLongClick, tint, surface, 2.dp, label, tap = tap, bloom = true, candyBase = false, aroundOut = { around[0] = it }, flatWash = flatWash, toastSurface = toastSurface),
+                .size(size).glassControl(Capsule, onClick, onLongClick, tint, surface, 2.dp, label, tap = tap, bloom = true, candyBase = false, aroundOut = { around[0] = it }, flatWash = flatWash, toastSurface = toastSurface),
             contentAlignment = Alignment.Center,
         ) { content() }
     }

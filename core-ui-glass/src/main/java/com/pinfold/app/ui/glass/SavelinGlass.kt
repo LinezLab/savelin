@@ -173,15 +173,16 @@ fun LightGlassChip(
     content: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val desc = contentDescription
-    val ink = if (toast) toastInk(toastLuminance) else SavelinGlass.ink
+    val resolved = GlassRecipes.forComponent(GlassComponent.CHIPS, shape)
+    val recipe = when {
+        flat -> resolved.copy(kind = SurfaceKind.TINT_RIM_ONLY)
+        wash != null -> resolved.copy(wash = wash)
+        else -> resolved
+    }
+    val ink = recipe.ink
     Row(
         modifier
-            .then(
-                if (toast) Modifier.toastGlass(shape)
-                else if (flat) Modifier.homeToastGlass(shape, wash ?: SavelinGlass.wash, flat = true)
-                else if (wash != null) Modifier.homeToastGlass(shape, wash)
-                else SavelinGlass.modifierFor(GlassComponent.CHIPS, shape)
-            )
+            .glassSurface(recipe)
             .border(1.dp, clear.rim.copy(alpha = 0.7f), shape)
             .padding(horizontal = 8.dp, vertical = 3.dp)
             .then(if (desc != null) Modifier.semantics { this.contentDescription = desc } else Modifier),

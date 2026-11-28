@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import com.pinfold.app.ui.glass.Capsule
 import com.pinfold.app.ui.glass.ComponentGlass
-import com.pinfold.app.ui.glass.toastGlass
+import com.pinfold.app.ui.glass.GlassCapability
+import com.pinfold.app.ui.glass.GlassComponent
+import com.pinfold.app.ui.glass.freeStandingGlass
 import com.pinfold.app.ui.glass.SavelinGlass
 import com.pinfold.app.ui.glass.pressable
 import com.pinfold.app.ui.glass.GlassPill
@@ -150,6 +152,9 @@ fun App(
     }
     LaunchedEffect(appearance.adaptiveLuminance) {
         GlassSettings.updateAdaptive(context, appearance.adaptiveLuminance)
+    }
+    LaunchedEffect(powerSave, appearance.reduceTransparency, GlassSettings.style) {
+        GlassCapability.update(powerSave, appearance.reduceTransparency, GlassSettings.style)
     }
     LaunchedEffect(tab, settingsPage, detail?.bookmark?.id) {
         DiagnosticsLog.uiAction("Nav", "screen=" + when {
@@ -445,7 +450,7 @@ fun App(
                                 .navigationBarsPadding()
                                 .padding(end = 18.dp, bottom = 216.dp)
                                 .size(56.dp)
-                                .toastGlass()
+                                .freeStandingGlass(GlassComponent.NAVIGATION, Capsule)
                                 .clip(Capsule)
                                 .pressable(onClick = { chromeScope.launch { viewModel.gridState.animateScrollToItem(0) } })
                                 .semantics { contentDescription = "Back to top" },
