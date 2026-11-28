@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -24,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -31,13 +33,19 @@ import androidx.compose.ui.unit.dp
 import com.pinfold.app.ui.components.AppIcons
 import com.pinfold.app.ui.components.iosHorizontalScroll
 import com.pinfold.app.ui.components.GlassDropdown
+import com.pinfold.app.ui.glass.GlassCapability
 import com.pinfold.app.ui.glass.GlassChip
 import com.pinfold.app.ui.glass.GlassCircle
+import com.pinfold.app.ui.glass.GlassComponent
+import com.pinfold.app.ui.glass.GlassLayer
 import com.pinfold.app.ui.glass.GlassSettings
 import com.pinfold.app.ui.glass.GlassStyle
 import com.pinfold.app.ui.glass.MotionSettings
 import com.pinfold.app.ui.glass.MotionStyle
-import com.pinfold.app.ui.glass.glass
+import com.pinfold.app.ui.glass.Reading
+import com.pinfold.app.ui.glass.glassSurface
+import com.pinfold.app.ui.glass.resolveGlassRecipe
+import com.pinfold.app.ui.glass.toastLuminance
 import com.pinfold.app.ui.glass.theme.Candy
 import com.pinfold.app.ui.glass.theme.clear
 import com.pinfold.app.ui.home.HomeViewModel
@@ -114,6 +122,13 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
                     subtitle = "Glass adapts to what is behind it", trailing = {
                         GlassSwitch(checked = settings.adaptiveLuminance, onChange = { viewModel.setSetting("adaptiveLuminance", it) })
                     })
+                SettingsRow(
+                    icon = AppIcons.Info,
+                    tileColor = Candy.Sky,
+                    title = "Glass engine: " + GlassCapability.engine.label,
+                    subtitle = GlassCapability.reason,
+                    trailing = {},
+                )
             }
         }
 
@@ -187,26 +202,36 @@ private fun GlassPresetPreview(preset: GlassStyle) {
         GlassStyle.Solid -> AppIcons.Solid
         else -> AppIcons.Appearance
     }
-    Box(
-        Modifier.fillMaxWidth().height(82.dp).clip(RoundedCornerShape(12.dp))
-            .background(Brush.linearGradient(listOf(Candy.Bubblegum, Candy.Sky, Candy.Mint))),
-    ) {
-        Box(
-            Modifier.align(Alignment.Center).size(width = 84.dp, height = 44.dp)
-                .glass(
-                    shape = RoundedCornerShape(12.dp),
-                    wash = clear.glass,
-                    blur = 8.dp * preset.blur,
-                    lensHeight = 8.dp * preset.refractionHeight,
-                    lensAmount = 10.dp * preset.refractionAmount,
-                    styleOverride = preset,
-                    scaleByStyle = false,
+    val shape = RoundedCornerShape(12.dp)
+    val recipe = resolveGlassRecipe(
+        preset = preset,
+        component = GlassComponent.BUTTONS,
+        shape = shape,
+        engine = GlassCapability.engine,
+        reading = Reading.FIXED_TOAST,
+        luminanceValue = toastLuminance,
+    )
+    GlassLayer(
+        modifier = Modifier.fillMaxWidth().height(82.dp).clip(shape),
+        content = {
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.linearGradient(
+                        listOf(Color.White.copy(alpha = 0.42f), Color.Black.copy(alpha = 0.20f)),
+                    ),
                 ),
-        )
-        Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
-            AppIcons.Icon(icon, null, tint = clear.onGlass, size = 14.dp)
-        }
-    }
+            )
+        },
+        above = {
+            Box(
+                Modifier.align(Alignment.Center).size(width = 84.dp, height = 44.dp)
+                    .glassSurface(recipe),
+            )
+            Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                AppIcons.Icon(icon, null, tint = clear.onGlass, size = 14.dp)
+            }
+        },
+    )
 }
 
 /** The motion tile draws the actual damped curve its spring will follow. */

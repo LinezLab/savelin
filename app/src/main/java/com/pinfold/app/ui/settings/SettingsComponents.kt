@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +45,7 @@ import com.pinfold.app.ui.components.GlassChoicePopUp
 import com.pinfold.app.ui.components.rememberIosFlingBehavior
 import com.pinfold.app.ui.components.rememberIosOverscrollEffect
 import com.pinfold.app.ui.glass.GlassBackButton
+import com.pinfold.app.ui.glass.GlassLayer
 import com.pinfold.app.ui.glass.GlassSlider
 import com.pinfold.app.ui.glass.GlassToggle
 import com.pinfold.app.ui.glass.pressable
@@ -63,22 +65,31 @@ fun SettingsScaffold(
     content: @Composable () -> Unit,
 ) {
     val scrollState = rememberScrollState()
-    Box(Modifier.fillMaxWidth()) {
-        Column(
-            Modifier.fillMaxWidth().windowInsetsPadding(topInsets)
-                .verticalScroll(scrollState, overscrollEffect = overscrollEffect, flingBehavior = flingBehavior)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    GlassLayer(
+        modifier = Modifier.fillMaxSize(),
+        content = {
+            Column(
+                Modifier.fillMaxWidth().windowInsetsPadding(topInsets)
+                    .verticalScroll(scrollState, overscrollEffect = overscrollEffect, flingBehavior = flingBehavior)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Spacer(Modifier.heightIn(min = 76.dp))
+                content()
+                Spacer(Modifier.heightIn(min = 160.dp))
+            }
+        },
+        above = {
+            Row(
+                Modifier.fillMaxWidth().windowInsetsPadding(topInsets)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 GlassBackButton(onBack = onBack)
                 Spacer(Modifier.size(14.dp))
                 Text(title, style = MaterialTheme.typography.headlineLarge, color = clear.onGlass)
             }
-            Spacer(Modifier.heightIn(min = 20.dp))
-            content()
-            Spacer(Modifier.heightIn(min = 160.dp))
-        }
-    }
+        },
+    )
 }
 
 @Composable
