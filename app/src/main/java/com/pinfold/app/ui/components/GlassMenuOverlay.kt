@@ -36,8 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.kyant.backdrop.floatingLayer
 import com.pinfold.app.ui.glass.Feel
-import com.pinfold.app.ui.glass.GlassComponent
-import com.pinfold.app.ui.glass.freeStandingGlass
+import com.pinfold.app.ui.glass.toastGlass
 import com.pinfold.app.ui.glass.GlassOverlay
 import com.pinfold.app.ui.glass.RoundedRectangle
 import com.pinfold.app.ui.glass.SavelinGlass
@@ -77,7 +76,7 @@ fun GlassMenuOverlay(
                         alpha = p
                         transformOrigin = TransformOrigin(1f, 1f)
                     }
-                    .freeStandingGlass(GlassComponent.POPUPS, RoundedRectangle(24.dp))
+                    .toastGlass(RoundedRectangle(24.dp))
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {

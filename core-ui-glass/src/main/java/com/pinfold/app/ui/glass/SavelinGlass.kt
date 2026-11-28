@@ -173,16 +173,15 @@ fun LightGlassChip(
     content: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val desc = contentDescription
-    val resolved = GlassRecipes.forComponent(GlassComponent.CHIPS, shape)
-    val recipe = when {
-        flat -> resolved.copy(kind = SurfaceKind.TINT_RIM_ONLY)
-        wash != null -> resolved.copy(wash = wash)
-        else -> resolved
-    }
-    val ink = recipe.ink
+    val ink = if (toast) toastInk(toastLuminance) else SavelinGlass.ink
     Row(
         modifier
-            .glassSurface(recipe)
+            .then(
+                if (toast) Modifier.toastGlass(shape)
+                else if (flat) Modifier.homeToastGlass(shape, wash ?: SavelinGlass.wash, flat = true)
+                else if (wash != null) Modifier.homeToastGlass(shape, wash)
+                else SavelinGlass.modifierFor(GlassComponent.CHIPS, shape)
+            )
             .border(1.dp, clear.rim.copy(alpha = 0.7f), shape)
             .padding(horizontal = 8.dp, vertical = 3.dp)
             .then(if (desc != null) Modifier.semantics { this.contentDescription = desc } else Modifier),
@@ -273,7 +272,7 @@ fun SavelinGlassDialog(
                     .background(Color.Black.copy(alpha = if (c.dark) 0.42f else 0.22f))
                     .clickable(remember { MutableInteractionSource() }, null) { if (dismissible) onDismiss() },
             )
-            Box(
+            Column(
                 Modifier
                     .padding(24.dp)
                     .widthIn(max = 420.dp)
@@ -288,39 +287,35 @@ fun SavelinGlassDialog(
                     .then(SavelinGlass.popupModifier(RoundedRectangle(28.dp)))
                     .clickable(remember { MutableInteractionSource() }, null) {}
                     .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Column(
-                    Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (title != null) {
-                        Text(title, style = ClearType.Headline, color = resolvedInk, modifier = Modifier.revealRow(contentReveal))
-                    }
-                    Column(Modifier.revealRow(contentReveal).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { content() }
-                    if (confirm != null || dismiss != null) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                        ) {
-                            if (dismiss != null) {
-                                GlassPillButton(onClick = { (onDismissButton ?: onDismiss)() }, height = 46.dp, modifier = Modifier.revealRow(dismissReveal)) {
-                                    Text(dismiss, style = ClearType.BodyStrong, color = resolvedInk, maxLines = 1)
-                                }
+                if (title != null) {
+                    Text(title, style = ClearType.Headline, color = resolvedInk, modifier = Modifier.revealRow(contentReveal))
+                }
+                Column(Modifier.revealRow(contentReveal).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { content() }
+                if (confirm != null || dismiss != null) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                    ) {
+                        if (dismiss != null) {
+                            GlassPillButton(onClick = { (onDismissButton ?: onDismiss)() }, height = 46.dp, modifier = Modifier.revealRow(dismissReveal)) {
+                                Text(dismiss, style = ClearType.BodyStrong, color = resolvedInk, maxLines = 1)
                             }
-                            if (confirm != null) {
-                                GlassPillButton(
-                                    onClick = { if (confirmEnabled) latest() },
-                                    height = 46.dp,
-                                    modifier = Modifier.revealRow(confirmReveal),
-                                    tap = if (confirmEnabled) Feel.Tap else null,
-                                ) {
-                                    Text(
-                                        confirm,
-                                        style = ClearType.BodyStrong,
-                                        color = if (!confirmEnabled) c.onGlassSoft else if (destructive) com.pinfold.app.ui.glass.theme.Candy.Tomato else resolvedInk,
-                                        maxLines = 1,
-                                    )
-                                }
+                        }
+                        if (confirm != null) {
+                            GlassPillButton(
+                                onClick = { if (confirmEnabled) latest() },
+                                height = 46.dp,
+                                modifier = Modifier.revealRow(confirmReveal),
+                                tap = if (confirmEnabled) Feel.Tap else null,
+                            ) {
+                                Text(
+                                    confirm,
+                                    style = ClearType.BodyStrong,
+                                    color = if (!confirmEnabled) c.onGlassSoft else if (destructive) com.pinfold.app.ui.glass.theme.Candy.Tomato else resolvedInk,
+                                    maxLines = 1,
+                                )
                             }
                         }
                     }

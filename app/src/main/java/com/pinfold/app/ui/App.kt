@@ -21,17 +21,13 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import com.pinfold.app.ui.glass.Capsule
 import com.pinfold.app.ui.glass.ComponentGlass
-import com.pinfold.app.ui.glass.GlassCapability
-import com.pinfold.app.ui.glass.GlassComponent
-import com.pinfold.app.ui.glass.freeStandingGlass
+import com.pinfold.app.ui.glass.toastGlass
 import com.pinfold.app.ui.glass.SavelinGlass
 import com.pinfold.app.ui.glass.pressable
 import com.pinfold.app.ui.glass.GlassPill
 import com.pinfold.app.ui.glass.GlassSettings
 import com.pinfold.app.ui.glass.GlassToast
 import com.pinfold.app.ui.glass.GlassTextField
-import com.pinfold.app.ui.glass.IosOverscrollConfig
-import com.pinfold.app.ui.glass.IosOverscrollFactory
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -44,9 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -156,41 +150,6 @@ fun App(
     }
     LaunchedEffect(appearance.adaptiveLuminance) {
         GlassSettings.updateAdaptive(context, appearance.adaptiveLuminance)
-    }
-    LaunchedEffect(powerSave, appearance.reduceTransparency, GlassSettings.style) {
-        GlassCapability.update(powerSave, appearance.reduceTransparency, GlassSettings.style)
-    }
-    LaunchedEffect(
-        appearance.overscrollMode,
-        appearance.overscrollStrength,
-        appearance.overscrollMaxFraction,
-        appearance.overscrollFlingShare,
-        appearance.overscrollFlingCapFraction,
-        appearance.bounceOnFling,
-        appearance.bounceShortContent,
-        appearance.bounceHorizontal,
-        appearance.iosMomentum,
-        appearance.reduceMotion,
-        powerSave,
-        MotionSettings.style,
-    ) {
-        val scale = if (powerSave) 0.5f else 1f
-        IosOverscrollFactory.update(
-            IosOverscrollConfig(
-                enabled = appearance.overscrollMode == "IOS",
-                coefficient = appearance.overscrollStrength * scale,
-                maxFraction = appearance.overscrollMaxFraction * scale,
-                flingShare = appearance.overscrollFlingShare * scale,
-                flingCapFraction = appearance.overscrollFlingCapFraction * scale,
-                reduceMotion = appearance.reduceMotion || powerSave,
-                bounceOnFling = appearance.bounceOnFling,
-                bounceShortContent = appearance.bounceShortContent,
-                bounceHorizontal = appearance.bounceHorizontal,
-                iosMomentum = appearance.iosMomentum,
-                motionBounce = MotionSettings.style.bounce,
-                motionSpeed = MotionSettings.style.speed,
-            ),
-        )
     }
     LaunchedEffect(tab, settingsPage, detail?.bookmark?.id) {
         DiagnosticsLog.uiAction("Nav", "screen=" + when {
@@ -319,7 +278,6 @@ fun App(
         detail = target
         viewModel.recordOpen(target.bookmark)
     }
-    OverscrollEngine(appearance.overscrollMode) {
     GlassStage(
         wallpaper = {
             val dark = clear.dark
@@ -487,7 +445,7 @@ fun App(
                                 .navigationBarsPadding()
                                 .padding(end = 18.dp, bottom = 216.dp)
                                 .size(56.dp)
-                                .freeStandingGlass(GlassComponent.NAVIGATION, Capsule)
+                                .toastGlass()
                                 .clip(Capsule)
                                 .pressable(onClick = { chromeScope.launch { viewModel.gridState.animateScrollToItem(0) } })
                                 .semantics { contentDescription = "Back to top" },
@@ -523,18 +481,4 @@ fun App(
             }
         }
     )
-    }
-}
-
-/**
- * Engine selection is explicit: IOS supplies our factory, OFF supplies null (no effect at all),
- * SYSTEM deliberately omits the override so Compose's honest platform effect remains in charge.
- */
-@Composable
-private fun OverscrollEngine(mode: String, content: @Composable () -> Unit) {
-    when (mode) {
-        "IOS" -> CompositionLocalProvider(LocalOverscrollFactory provides IosOverscrollFactory, content = content)
-        "OFF" -> CompositionLocalProvider(LocalOverscrollFactory provides null, content = content)
-        else -> content()
-    }
 }

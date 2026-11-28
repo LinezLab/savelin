@@ -222,12 +222,6 @@ object ComponentGlass {
     /** The style a group currently resolves to (Copy style and the settings pages). */
     fun effective(component: GlassComponent): ComponentGlassStyle = resolve(component)
 
-    internal fun seedForTest(component: GlassComponent, mode: ComponentStyleMode, style: ComponentGlassStyle? = null) {
-        modes[component] = mode
-        if (style != null) customs[component] = style
-        invalidate()
-    }
-
     fun invalidate() {
         revision++
         cache.clear()

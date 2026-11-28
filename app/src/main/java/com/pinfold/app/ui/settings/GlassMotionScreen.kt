@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,29 +24,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.pinfold.app.ui.components.AppIcons
 import com.pinfold.app.ui.components.iosHorizontalScroll
-import com.pinfold.app.ui.components.iosVerticalScroll
 import com.pinfold.app.ui.components.GlassDropdown
-import com.pinfold.app.ui.background.rememberPowerSaveMode
-import com.pinfold.app.ui.glass.GlassCapability
 import com.pinfold.app.ui.glass.GlassChip
 import com.pinfold.app.ui.glass.GlassCircle
-import com.pinfold.app.ui.glass.GlassComponent
-import com.pinfold.app.ui.glass.GlassLayer
 import com.pinfold.app.ui.glass.GlassSettings
 import com.pinfold.app.ui.glass.GlassStyle
 import com.pinfold.app.ui.glass.MotionSettings
 import com.pinfold.app.ui.glass.MotionStyle
-import com.pinfold.app.ui.glass.Reading
-import com.pinfold.app.ui.glass.glassSurface
-import com.pinfold.app.ui.glass.resolveGlassRecipe
-import com.pinfold.app.ui.glass.toastLuminance
+import com.pinfold.app.ui.glass.glass
 import com.pinfold.app.ui.glass.theme.Candy
 import com.pinfold.app.ui.glass.theme.clear
 import com.pinfold.app.ui.home.HomeViewModel
@@ -60,15 +50,6 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
     val settings by viewModel.settings.collectAsState()
     var glassFine by remember { mutableStateOf(false) }
     var motionFine by remember { mutableStateOf(false) }
-    var bounceFine by remember { mutableStateOf(false) }
-    val powerSave = rememberPowerSaveMode()
-    val activeEngine = when {
-        settings.overscrollMode == "OFF" -> "Off — no overscroll effect"
-        settings.overscrollMode == "SYSTEM" -> "System — Android edge glow"
-        powerSave -> "Custom rubber-band — reduced caps (Battery Saver)"
-        settings.reduceMotion -> "Custom rubber-band — snap only (Reduce motion)"
-        else -> "Custom iOS rubber-band · c=" + settings.overscrollStrength
-    }
     val style = GlassSettings.style
     val motion = MotionSettings.style
     val materialName = GlassStyle.Named.firstOrNull { it.second == style }?.first ?: "Custom"
@@ -133,13 +114,6 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
                     subtitle = "Glass adapts to what is behind it", trailing = {
                         GlassSwitch(checked = settings.adaptiveLuminance, onChange = { viewModel.setSetting("adaptiveLuminance", it) })
                     })
-                SettingsRow(
-                    icon = AppIcons.Info,
-                    tileColor = Candy.Sky,
-                    title = "Glass engine: " + GlassCapability.engine.label,
-                    subtitle = GlassCapability.reason,
-                    trailing = {},
-                )
             }
         }
 
@@ -174,49 +148,6 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
             }
         }
 
-        SettingsSection("SCROLL AND BOUNCE") {
-            SettingsCard {
-                SettingsChoiceRow(
-                    icon = AppIcons.Motion,
-                    tileColor = Candy.Sky,
-                    title = "Scroll engine",
-                    subtitle = settings.overscrollMode,
-                    options = listOf("IOS", "SYSTEM", "OFF"),
-                    onSelect = { viewModel.setSetting("overscrollMode", it) },
-                )
-                ExpandableRow(title = "Fine tune bounce", icon = AppIcons.Filter, expanded = bounceFine, onToggle = { bounceFine = !bounceFine })
-                if (bounceFine) {
-                    FineSlider("Rubber-band strength", settings.overscrollStrength, 0.2f..1f) { viewModel.setSetting("overscrollStrength", it) }
-                    FineSlider("Edge limit", settings.overscrollMaxFraction, 0.05f..0.25f) { viewModel.setSetting("overscrollMaxFraction", it) }
-                    FineSlider("Fling carry-over", settings.overscrollFlingShare, 0.1f..0.4f) { viewModel.setSetting("overscrollFlingShare", it) }
-                    FineSlider("Fling bounce cap", settings.overscrollFlingCapFraction, 0.04f..0.12f) { viewModel.setSetting("overscrollFlingCapFraction", it) }
-                }
-                SettingsRow(AppIcons.Refetch, Candy.Mint, "Bounce after fling", trailing = {
-                    GlassSwitch(settings.bounceOnFling) { viewModel.setSetting("bounceOnFling", it) }
-                })
-                SettingsRow(AppIcons.Compact, Candy.Mint, "Bounce short lists", trailing = {
-                    GlassSwitch(settings.bounceShortContent) { viewModel.setSetting("bounceShortContent", it) }
-                })
-                SettingsRow(AppIcons.Transitions, Candy.Mint, "Bounce sideways", trailing = {
-                    GlassSwitch(settings.bounceHorizontal) { viewModel.setSetting("bounceHorizontal", it) }
-                })
-                SettingsRow(AppIcons.Speed, Candy.Mint, "iOS momentum", "Carry release speed into the settle", trailing = {
-                    GlassSwitch(settings.iosMomentum) { viewModel.setSetting("iosMomentum", it) }
-                })
-                SettingsRow(AppIcons.Info, Candy.Sky, "Active engine", subtitle = activeEngine, trailing = {})
-            }
-            SettingsCard {
-                Text("Live preview — drag to the edge", style = MaterialTheme.typography.bodySmall, color = clear.onGlassSoft)
-                Box(Modifier.fillMaxWidth().height(140.dp).iosVerticalScroll(rememberScrollState())) {
-                    androidx.compose.foundation.layout.Column {
-                        repeat(14) { index ->
-                            Text("Row ${index + 1}", style = MaterialTheme.typography.bodyMedium, color = clear.onGlass, modifier = Modifier.padding(vertical = 10.dp))
-                        }
-                    }
-                }
-            }
-        }
-
         SettingsSection("SCREEN TRANSITIONS") {
             SettingsCard {
                 GlassDropdown(
@@ -240,15 +171,6 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
             SettingsRow(icon = AppIcons.Undo, tileColor = Candy.Tomato, title = "Reset to defaults", onClick = {
                 GlassSettings.update(context, GlassStyle.Default)
                 MotionSettings.update(context, MotionStyle.Normal)
-                viewModel.setSetting("overscrollMode", "IOS")
-                viewModel.setSetting("overscrollStrength", 0.55f)
-                viewModel.setSetting("overscrollMaxFraction", 0.25f)
-                viewModel.setSetting("overscrollFlingShare", 0.28f)
-                viewModel.setSetting("overscrollFlingCapFraction", 0.12f)
-                viewModel.setSetting("bounceOnFling", true)
-                viewModel.setSetting("bounceShortContent", true)
-                viewModel.setSetting("bounceHorizontal", true)
-                viewModel.setSetting("iosMomentum", false)
             })
         }
     }
@@ -265,36 +187,26 @@ private fun GlassPresetPreview(preset: GlassStyle) {
         GlassStyle.Solid -> AppIcons.Solid
         else -> AppIcons.Appearance
     }
-    val shape = RoundedCornerShape(12.dp)
-    val recipe = resolveGlassRecipe(
-        preset = preset,
-        component = GlassComponent.BUTTONS,
-        shape = shape,
-        engine = GlassCapability.engine,
-        reading = Reading.FIXED_TOAST,
-        luminanceValue = toastLuminance,
-    )
-    GlassLayer(
-        modifier = Modifier.fillMaxWidth().height(82.dp).clip(shape),
-        content = {
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.linearGradient(
-                        listOf(Color.White.copy(alpha = 0.42f), Color.Black.copy(alpha = 0.20f)),
-                    ),
+    Box(
+        Modifier.fillMaxWidth().height(82.dp).clip(RoundedCornerShape(12.dp))
+            .background(Brush.linearGradient(listOf(Candy.Bubblegum, Candy.Sky, Candy.Mint))),
+    ) {
+        Box(
+            Modifier.align(Alignment.Center).size(width = 84.dp, height = 44.dp)
+                .glass(
+                    shape = RoundedCornerShape(12.dp),
+                    wash = clear.glass,
+                    blur = 8.dp * preset.blur,
+                    lensHeight = 8.dp * preset.refractionHeight,
+                    lensAmount = 10.dp * preset.refractionAmount,
+                    styleOverride = preset,
+                    scaleByStyle = false,
                 ),
-            )
-        },
-        above = {
-            Box(
-                Modifier.align(Alignment.Center).size(width = 84.dp, height = 44.dp)
-                    .glassSurface(recipe),
-            )
-            Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
-                AppIcons.Icon(icon, null, tint = clear.onGlass, size = 14.dp)
-            }
-        },
-    )
+        )
+        Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+            AppIcons.Icon(icon, null, tint = clear.onGlass, size = 14.dp)
+        }
+    }
 }
 
 /** The motion tile draws the actual damped curve its spring will follow. */

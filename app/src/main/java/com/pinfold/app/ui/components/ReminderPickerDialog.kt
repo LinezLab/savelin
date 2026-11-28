@@ -238,7 +238,6 @@ private fun <T> Wheel(
             state = state,
             modifier = Modifier.fillMaxSize(),
             flingBehavior = flingBehavior,
-            overscrollEffect = null,
             contentPadding = PaddingValues(vertical = rowHeight * 2),
         ) {
             items(count) { index ->
