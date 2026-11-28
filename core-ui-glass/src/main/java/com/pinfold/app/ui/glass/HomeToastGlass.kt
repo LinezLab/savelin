@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.dp
 import com.pinfold.app.ui.glass.theme.clear
 
 @Composable
@@ -14,15 +13,16 @@ fun Modifier.homeToastGlass(
     luminance: GlassLuminance? = null,
     flat: Boolean = false,
 ): Modifier {
-    if (flat) return this.wash(shape, wash)
-    return this.glass(
+    val engine = glassEngineFor(android.os.Build.VERSION.SDK_INT)
+    val recipe = resolveGlassRecipe(
+        preset = GlassSettings.style,
+        component = GlassComponent.SNACKBARS_TOOLTIPS,
         shape = shape,
+        engine = engine,
+        reading = if (flat) Reading.NONE else if (luminance != null) Reading.RECORDER else Reading.NONE,
         wash = wash,
-        blur = 12.dp,
-        lensHeight = 12.dp,
-        lensAmount = 24.dp,
-        luminance = luminance,
-    )
+    ).copy(kind = if (flat) SurfaceKind.TINT_RIM_ONLY else SurfaceKind.LENS_GLASS)
+    return this.glassSurface(recipe, luminance)
 }
 
 /** The toast's fixed reading: the theme's first guess, with no recorder or layer to restore. */
@@ -33,11 +33,4 @@ fun toastInk(luminance: Float): Color = if (luminance > 0.5f) InkOnLight else Co
 
 /** The toast's exact glass surface: adaptive effects and wash from [toastLuminance], no reading. */
 @Composable
-fun Modifier.toastGlass(shape: Shape = Capsule): Modifier = this.glass(
-    shape = shape,
-    wash = clear.glass,
-    blur = 12.dp,
-    lensHeight = 12.dp,
-    lensAmount = 24.dp,
-    luminanceValue = toastLuminance,
-)
+fun Modifier.toastGlass(shape: Shape = Capsule): Modifier = this.glassSurface(GlassRecipes.toastFixed(shape))

@@ -529,11 +529,11 @@ fun GlassToast(
     actionIcon: (@Composable () -> Unit)? = null,
     onDismiss: (() -> Unit)? = null,
 ) {
-    val c = clear
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, IosMotion.Menu) }
     val luminance = rememberGlassLuminance(enabled = true)
-    val ink = adaptiveInk(luminance, c.ink)
+    val recipe = GlassRecipes.toast(luminance)
+    val ink = recipe.ink
     var dragY by remember { mutableStateOf(0f) }
     Row(
         modifier
@@ -555,7 +555,7 @@ fun GlassToast(
                 alpha = p.coerceIn(0f, 1f)
             }
             .widthIn(max = 520.dp)
-            .homeToastGlass(luminance = luminance)
+            .glassSurface(recipe, luminance)
             .padding(start = 20.dp, end = if (action != null) 6.dp else 20.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
