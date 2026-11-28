@@ -34,6 +34,35 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Glass guardrails
+        run: |
+          set -uo pipefail
+          failures=0
+          report() {
+            local hits="$1" label="$2" line
+            while IFS= read -r line; do
+              if [ -n "$line" ]; then
+                echo "::error::$label: $line"
+                failures=1
+              fi
+            done <<< "$hits"
+          }
+
+          material='^[[:space:]]*import[[:space:]]+androidx\.compose\.material3\.(Button|ElevatedButton|FilledTonalButton|OutlinedButton|AssistChip|FilterChip|InputChip|SuggestionChip)[[:space:]]*$'
+          hits=$(grep -RInE "$material" app/src --include='*.kt' || true)
+          report "$hits" "Material 3 Button/Chip import outside core-ui-glass"
+
+          ui='app/src/main/java/com/pinfold/app/ui'
+          fill='\.background\(.*Color\(0x'
+          allowed_non_control='SettingsComponents\.kt:.*\.background\(if \(clear\.dark\) Color\(0xFF121216\) else Color\(0xFFF4F4F8\)|DetailScreen\.kt:.*\.background\((themeFloor|floorColor)\)|HomeScreen\.kt:.*\.background\(gradient\)'
+          hits=$(grep -RInE "$fill" "$ui" --include='*.kt' --exclude='*Theme.kt' --exclude-dir=theme | grep -vE "$allowed_non_control" || true)
+          report "$hits" "Hard-coded coloured fill in app UI control"
+
+          removed='LocalOverscrollConfiguration|OverscrollScope'
+          hits=$(grep -RInE "$removed" . --exclude-dir=.git --exclude-dir=.gradle --exclude-dir=build --exclude='android.yml' || true)
+          report "$hits" "Removed overscroll API (not in pinned Compose BOM)"
+
+          exit "$failures"
       - run: ./gradlew lintDebug testDebugUnitTest --stacktrace
       - uses: actions/upload-artifact@v7
         if: always()
