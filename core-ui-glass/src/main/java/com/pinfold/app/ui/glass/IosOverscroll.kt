@@ -237,9 +237,9 @@ internal class IosOverscrollEffect(
             if (offset == 0f) {
                 drawContent()
             } else if (vertical) {
-                translate(0f, offset) { drawContent() }
+                translate(0f, offset) { this@draw.drawContent() }
             } else {
-                translate(offset, 0f) { drawContent() }
+                translate(offset, 0f) { this@draw.drawContent() }
             }
         }
     }
