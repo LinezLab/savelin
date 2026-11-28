@@ -41,7 +41,7 @@ import com.pinfold.app.ui.glass.Capsule
 import com.pinfold.app.ui.glass.Feel
 import com.pinfold.app.ui.glass.LocalHaptics
 import com.pinfold.app.ui.glass.IosMotion
-import com.pinfold.app.ui.glass.homeToastGlass
+import com.pinfold.app.ui.glass.toastGlass
 import com.pinfold.app.ui.glass.theme.clear
 import androidx.compose.foundation.shape.RoundedCornerShape
 
@@ -74,7 +74,7 @@ fun FloatingPillNav(
             Modifier.align(Alignment.BottomStart).alpha(pillAlpha).zIndex(10f)
                 .width(lerp(124.dp, maxWidth, morph))
                 .height(60.dp)
-                .homeToastGlass(shape)
+                .toastGlass(shape)
                 .clip(shape)
                 .padding(6.dp),
             contentAlignment = Alignment.Center,
@@ -120,7 +120,7 @@ fun FloatingPillNav(
         }
         Box(
             Modifier.align(Alignment.BottomEnd).alpha(settingsAlpha).size(60.dp)
-                .homeToastGlass(Capsule)
+                .toastGlass()
                 .clip(Capsule),
             contentAlignment = Alignment.Center,
         ) {

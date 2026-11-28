@@ -98,8 +98,7 @@ import com.pinfold.app.ui.components.GlassMenuOverlay
 import com.pinfold.app.ui.components.ReminderPickerDialog
 import com.pinfold.app.ui.components.shareText
 import com.pinfold.app.ui.glass.Feel
-import com.pinfold.app.ui.glass.Capsule
-import com.pinfold.app.ui.glass.homeToastGlass
+import com.pinfold.app.ui.glass.toastGlass
 import androidx.compose.animation.core.animateFloatAsState
 import com.pinfold.app.ui.glass.IosMotion
 import com.pinfold.app.ui.glass.GlassTextField
@@ -629,7 +628,7 @@ private fun OverlayOpenText(
         Modifier
             .widthIn(min = DETAIL_GLYPH_BUTTON_SIZE)
             .heightIn(min = DETAIL_GLYPH_BUTTON_SIZE)
-            .homeToastGlass(Capsule, flat = true)
+            .toastGlass()
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .combinedClickable(
                 interactionSource = source,
@@ -765,7 +764,7 @@ private fun BareGlyph(
     val dark = clear.dark
     Box(
         Modifier.size(size)
-            .homeToastGlass(Capsule, flat = true)
+            .toastGlass()
             .drawBehind {
                 drawRoundRect(
                     color = Color.White.copy(alpha = if (pressed) {
