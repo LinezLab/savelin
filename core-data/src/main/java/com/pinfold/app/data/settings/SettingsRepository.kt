@@ -93,6 +93,15 @@ data class AppSettings(
     val topShade: Boolean = true,
     val topShadeHeight: Int = 28,
     val topShadeStrength: Float = 0.35f,
+    val overscrollMode: String = "IOS",
+    val overscrollStrength: Float = 0.55f,
+    val overscrollMaxFraction: Float = 0.25f,
+    val overscrollFlingShare: Float = 0.28f,
+    val overscrollFlingCapFraction: Float = 0.12f,
+    val bounceOnFling: Boolean = true,
+    val bounceShortContent: Boolean = true,
+    val bounceHorizontal: Boolean = true,
+    val iosMomentum: Boolean = false,
 )
 
 class SettingsRepository(private val context: Context) {
@@ -179,6 +188,15 @@ class SettingsRepository(private val context: Context) {
             topShade = p[Keys.topShade] ?: true,
             topShadeHeight = p[Keys.topShadeHeight] ?: 28,
             topShadeStrength = p[Keys.topShadeStrength] ?: 0.35f,
+            overscrollMode = p[Keys.overscrollMode] ?: "IOS",
+            overscrollStrength = p[Keys.overscrollStrength] ?: 0.55f,
+            overscrollMaxFraction = p[Keys.overscrollMaxFraction] ?: 0.25f,
+            overscrollFlingShare = p[Keys.overscrollFlingShare] ?: 0.28f,
+            overscrollFlingCapFraction = p[Keys.overscrollFlingCapFraction] ?: 0.12f,
+            bounceOnFling = p[Keys.bounceOnFling] ?: true,
+            bounceShortContent = p[Keys.bounceShortContent] ?: true,
+            bounceHorizontal = p[Keys.bounceHorizontal] ?: true,
+            iosMomentum = p[Keys.iosMomentum] ?: false,
         )
     }
 
@@ -331,5 +349,14 @@ class SettingsRepository(private val context: Context) {
         val topShade = booleanPreferencesKey("topShade")
         val topShadeHeight = intPreferencesKey("topShadeHeight")
         val topShadeStrength = floatPreferencesKey("topShadeStrength")
+        val overscrollMode = stringPreferencesKey("overscrollMode")
+        val overscrollStrength = floatPreferencesKey("overscrollStrength")
+        val overscrollMaxFraction = floatPreferencesKey("overscrollMaxFraction")
+        val overscrollFlingShare = floatPreferencesKey("overscrollFlingShare")
+        val overscrollFlingCapFraction = floatPreferencesKey("overscrollFlingCapFraction")
+        val bounceOnFling = booleanPreferencesKey("bounceOnFling")
+        val bounceShortContent = booleanPreferencesKey("bounceShortContent")
+        val bounceHorizontal = booleanPreferencesKey("bounceHorizontal")
+        val iosMomentum = booleanPreferencesKey("iosMomentum")
     }
 }
