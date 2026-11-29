@@ -3,6 +3,8 @@ package com.pinfold.app.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.OverscrollFactory
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -21,6 +23,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import com.pinfold.app.ui.glass.Capsule
 import com.pinfold.app.ui.glass.ComponentGlass
+import com.pinfold.app.ui.glass.IosOverscrollFactory
+import com.pinfold.app.ui.glass.rememberIosOverscrollFactory
+import com.pinfold.app.ui.glass.scrollConfigFromStyle
 import com.pinfold.app.ui.glass.toastGlass
 import com.pinfold.app.ui.glass.SavelinGlass
 import com.pinfold.app.ui.glass.pressable
@@ -30,6 +35,7 @@ import com.pinfold.app.ui.glass.GlassToast
 import com.pinfold.app.ui.glass.GlassTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -82,6 +88,19 @@ internal val HOME_BACKGROUND_LIGHT: Color = Color.White
 internal val HOME_BACKGROUND_DARK: Color = Color.Black
 
 @Composable
+private fun OverscrollProvider(
+    factory: OverscrollFactory?,
+    mode: String,
+    content: @Composable () -> Unit,
+) {
+    when (mode) {
+        "OFF" -> CompositionLocalProvider(LocalOverscrollFactory provides null, content = content)
+        "IOS" -> CompositionLocalProvider(LocalOverscrollFactory provides factory, content = content)
+        else -> content()
+    }
+}
+
+@Composable
 fun App(
     sharedText: String? = null,
     clipboardShare: Pair<String, Long>? = null,
@@ -125,6 +144,9 @@ fun App(
     val context = LocalContext.current
     val foreground = rememberAppInForeground()
     val powerSave = rememberPowerSaveMode()
+    val scrollStyle = ComponentGlass.resolveScrollConfig()
+    val scrollConfig = scrollConfigFromStyle(scrollStyle, appearance.reduceMotion, powerSave)
+    val scrollFactory = rememberIosOverscrollFactory(scrollConfig)
     val backgroundCovered = tab == HomeTab.SETTINGS || detail != null || showAdd
     val backgroundPaused = !foreground || backgroundCovered || powerSave
     val backgroundAnimate = appearance.backgroundAnimate && !appearance.reduceMotion
@@ -278,6 +300,7 @@ fun App(
         detail = target
         viewModel.recordOpen(target.bookmark)
     }
+    OverscrollProvider(scrollFactory, scrollStyle.bounceStyle) {
     GlassStage(
         wallpaper = {
             val dark = clear.dark
@@ -481,4 +504,5 @@ fun App(
             }
         }
     )
+    }
 }

@@ -58,6 +58,7 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
     val motionOptions = MotionStyle.Presets.map { it.label }.let { if (it.contains(motionName)) it else it + motionName }
 
     SettingsScaffold("Liquid glass & motion", onBack = viewModel::closeSettingsPage) {
+        ComponentsSection(viewModel)
         SettingsSection("FILTERS") {
             SettingsCard {
                 SettingsRow(AppIcons.Filter, Candy.Mint, "Remember filters", "Keep Important and Due on restart", trailing = {

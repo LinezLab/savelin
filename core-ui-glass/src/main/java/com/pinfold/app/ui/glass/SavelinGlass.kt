@@ -292,7 +292,10 @@ fun SavelinGlassDialog(
                 if (title != null) {
                     Text(title, style = ClearType.Headline, color = resolvedInk, modifier = Modifier.revealRow(contentReveal))
                 }
-                Column(Modifier.revealRow(contentReveal).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { content() }
+                Column(
+                    Modifier.revealRow(contentReveal).heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState(), overscrollEffect = null),
+                ) { content() }
                 if (confirm != null || dismiss != null) {
                     Row(
                         Modifier.fillMaxWidth(),

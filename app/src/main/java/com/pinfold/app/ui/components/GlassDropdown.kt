@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.floatingLayer
+import com.pinfold.app.ui.glass.ComponentGlass
 import com.pinfold.app.ui.glass.GlassOverlay
 import com.pinfold.app.ui.glass.GlassPillButton
 import com.pinfold.app.ui.glass.RoundedRectangle
@@ -79,7 +80,10 @@ fun GlassChoicePopUp(
         Box(Modifier.fillMaxSize().padding(16.dp)) {
             Box(Modifier.fillMaxSize().clickable(onClick = onDismiss))
             Column(
-                Modifier.heightIn(max = 420.dp).iosVerticalScroll(rememberScrollState())
+                Modifier.heightIn(max = 420.dp).iosVerticalScroll(
+                    rememberScrollState(),
+                    allowBounce = ComponentGlass.resolveScrollConfig().bounceShortContent,
+                )
                     .align(Alignment.BottomCenter).fillMaxWidth()
                     .floatingLayer {
                         val p = appear.value.coerceIn(0f, 1f)

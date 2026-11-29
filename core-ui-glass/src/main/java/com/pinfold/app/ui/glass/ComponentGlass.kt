@@ -23,6 +23,7 @@ enum class GlassComponent(val label: String, val canMatchButtons: Boolean = fals
     SNACKBARS_TOOLTIPS("Snackbars and tooltips", true),
     SETTINGS_SURFACES("Settings surfaces"),
     TOP_SHADE("Top glass shade"),
+    SCROLL("Scroll", true),
 }
 
 /** Global follows the main theme (controls disabled); Custom owns values; Match buttons uses Buttons'. */
@@ -61,23 +62,38 @@ data class ComponentGlassStyle(
     val photoThrough: Boolean = false,
     val filterRail: Boolean = false,
     val titleHeader: Boolean = false,
+    val bounceStyle: String = "IOS",
+    val bounceStrength: Float = 0.55f,
+    val bounceMaxFraction: Float = 0.25f,
+    val bounceFlingShare: Float = 0.28f,
+    val bounceFlingCapFraction: Float = 0.12f,
+    val bounceReturnSpring: String = "GLASS_SPRING",
+    val bounceOnFling: Boolean = true,
+    val bounceShortContent: Boolean = true,
+    val bounceHorizontal: Boolean = true,
+    val iosMomentum: Boolean = false,
+    val activeEngineLabel: String = "",
 ) {
     fun contentColorOr(default: Color): Color = if (contentColor == 0L) default else Color(contentColor)
 
     /** Stable, locale-independent encoding for DataStore/SharedPreferences. */
     fun encode(): String = listOf(
-        "v1", preset, intensity, blur, refractionHeight, refractionAmount, edgeThickness,
+        "v2", preset, intensity, blur, refractionHeight, refractionAmount, edgeThickness,
         tintOpacity, tint.name, saturation, rimLight, specular, noise, shadow, cornerRadius,
         opacity, contentColor, motionStyle, holdEffect, haptics, chipEffect, photoThrough,
-        filterRail, titleHeader,
+        filterRail, titleHeader, bounceStyle, bounceStrength, bounceMaxFraction,
+        bounceFlingShare, bounceFlingCapFraction, bounceReturnSpring, bounceOnFling,
+        bounceShortContent, bounceHorizontal, iosMomentum, activeEngineLabel,
     ).joinToString("|")
 
     companion object {
         fun decode(value: String?): ComponentGlassStyle? {
             if (value.isNullOrBlank()) return null
             val p = value.split("|")
-            if (p.size < 24 || p[0] != "v1") return null
-            fun f(i: Int, fallback: Float) = p[i].toFloatOrNull() ?: fallback
+            if (p.size < 24 || (p[0] != "v1" && p[0] != "v2")) return null
+            fun f(i: Int, fallback: Float) = p.getOrNull(i)?.toFloatOrNull() ?: fallback
+            fun b(i: Int, fallback: Boolean) = p.getOrNull(i)?.toBooleanStrictOrNull() ?: fallback
+            fun s(i: Int, fallback: String) = p.getOrNull(i)?.takeIf { it.isNotBlank() } ?: fallback
             return ComponentGlassStyle(
                 preset = p[1],
                 intensity = f(2, 1f),
@@ -97,11 +113,22 @@ data class ComponentGlassStyle(
                 contentColor = p[16].toLongOrNull() ?: 0L,
                 motionStyle = p[17],
                 holdEffect = p[18],
-                haptics = p[19].toBooleanStrictOrNull() ?: true,
+                haptics = b(19, true),
                 chipEffect = p[20],
-                photoThrough = p[21].toBooleanStrictOrNull() ?: false,
-                filterRail = p[22].toBooleanStrictOrNull() ?: false,
-                titleHeader = p[23].toBooleanStrictOrNull() ?: false,
+                photoThrough = b(21, false),
+                filterRail = b(22, false),
+                titleHeader = b(23, false),
+                bounceStyle = s(24, "IOS"),
+                bounceStrength = f(25, 0.55f),
+                bounceMaxFraction = f(26, 0.25f),
+                bounceFlingShare = f(27, 0.28f),
+                bounceFlingCapFraction = f(28, 0.12f),
+                bounceReturnSpring = s(29, "GLASS_SPRING"),
+                bounceOnFling = b(30, true),
+                bounceShortContent = b(31, true),
+                bounceHorizontal = b(32, true),
+                iosMomentum = b(33, false),
+                activeEngineLabel = s(34, ""),
             )
         }
     }
@@ -200,8 +227,22 @@ object ComponentGlass {
             motionStyle = MotionSettings.style.label,
             haptics = GlassSettings.haptics,
             chipEffect = chipEffect,
+            bounceStyle = "IOS",
+            bounceStrength = 0.55f,
+            bounceMaxFraction = 0.25f,
+            bounceFlingShare = 0.28f,
+            bounceFlingCapFraction = 0.12f,
+            bounceReturnSpring = "GLASS_SPRING",
+            bounceOnFling = true,
+            bounceShortContent = true,
+            bounceHorizontal = true,
+            iosMomentum = false,
         )
     }
+
+    /** The resolved style that drives scroll bounce; global/custom/match all pass through here. */
+    fun resolveScrollConfig(component: GlassComponent = GlassComponent.SCROLL): ComponentGlassStyle =
+        resolve(component)
 
     /** Group extras that are on by design, before any user override. */
     private fun ComponentGlassStyle.forComponent(c: GlassComponent): ComponentGlassStyle = copy(
