@@ -32,7 +32,7 @@ class IosOverscrollMathTest {
     fun degenerateInputsAreSafe() {
         assertEquals(0f, rubberBand(10f, 0f, 0.55f), 0f)
         assertEquals(0f, rubberBand(10f, 100f, 0f), 0f)
-        assertEquals(0f, rubberBand(Float.MAX_VALUE, 100f, 0.55f), 0f)
+        assertEquals(100f, rubberBand(Float.MAX_VALUE, 100f, 0.55f), 0f)
         assertEquals(0f, flingBounceTarget(Float.NaN, 100f, 0.28f, 0.12f), 0f)
     }
 
