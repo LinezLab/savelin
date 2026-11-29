@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sign
 
-internal data class IosOverscrollFactory(
+data class IosOverscrollFactory(
     val config: IosOverscrollConfig,
     val scope: CoroutineScope,
 ) : OverscrollFactory {
@@ -37,7 +37,7 @@ internal data class IosOverscrollFactory(
 }
 
 @Composable
-internal fun rememberIosOverscrollFactory(config: IosOverscrollConfig): OverscrollFactory {
+fun rememberIosOverscrollFactory(config: IosOverscrollConfig): OverscrollFactory {
     val scope = rememberCoroutineScope()
     return remember(config, scope) { IosOverscrollFactory(config, scope) }
 }

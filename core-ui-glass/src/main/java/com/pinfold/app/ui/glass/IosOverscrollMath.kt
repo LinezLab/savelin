@@ -3,7 +3,7 @@ package com.pinfold.app.ui.glass
 import kotlin.math.abs
 import kotlin.math.sign
 
-internal data class IosOverscrollConfig(
+data class IosOverscrollConfig(
     val enabled: Boolean = true,
     val bounceStyle: String = "IOS",
     val strength: Float = 0.55f,
@@ -37,7 +37,7 @@ internal fun flingBounceTarget(
     return projected.coerceIn(-cap, cap)
 }
 
-internal fun scrollConfigFromStyle(
+fun scrollConfigFromStyle(
     style: ComponentGlassStyle,
     reduceMotion: Boolean = false,
     powerSave: Boolean = false,
