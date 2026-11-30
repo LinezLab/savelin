@@ -95,13 +95,15 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          set -o pipefail
           for attempt in 1 2 3 4 5; do
-            if ./gradlew assembleRelease -Pabi=${{ matrix.abi }} --stacktrace; then
+            if ./gradlew assembleRelease -Pabi=${{ matrix.abi }} --stacktrace 2>&1 | tee "build-$attempt.log"; then
               exit 0
             fi
             echo "::warning::Build attempt $attempt failed; retrying in 45s (transient 429s happen under parallel matrix load)"
             sleep 45
           done
+          while IFS= read -r line; do echo "::error::$line"; done < <(grep -E "^(e: |.*error:|FAILURE:|Execution failed)" build-5.log | head -n 20)
           exit 1
       - name: Name APK with ABI
         run: |
