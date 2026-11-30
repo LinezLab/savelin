@@ -34,11 +34,7 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0"
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew lintDebug testDebugUnitTest --stacktrace 2>&1 | tee gradle-check.log
-      - name: Diagnose failed check
-        if: failure()
-        run: |
-          while IFS= read -r line; do echo "::error::$line"; done < <(grep -E "^(e: |.*error:|FAILURE:)" gradle-check.log | head -n 20)
+      - run: ./gradlew lintDebug testDebugUnitTest --stacktrace
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -95,15 +91,13 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          set -o pipefail
           for attempt in 1 2 3 4 5; do
-            if ./gradlew assembleRelease -Pabi=${{ matrix.abi }} --stacktrace 2>&1 | tee "build-$attempt.log"; then
+            if ./gradlew assembleRelease -Pabi=${{ matrix.abi }} --stacktrace; then
               exit 0
             fi
             echo "::warning::Build attempt $attempt failed; retrying in 45s (transient 429s happen under parallel matrix load)"
             sleep 45
           done
-          while IFS= read -r line; do echo "::error::$line"; done < <(grep -E "^(e: |.*error:|FAILURE:|Execution failed)" build-5.log | head -n 20)
           exit 1
       - name: Name APK with ABI
         run: |
