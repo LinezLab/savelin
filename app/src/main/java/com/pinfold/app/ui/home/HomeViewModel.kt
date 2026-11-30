@@ -2,7 +2,6 @@ package com.pinfold.app.ui.home
 
 import android.app.Application
 import android.net.Uri
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -50,7 +49,6 @@ import java.io.File
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
     val gridState = LazyStaggeredGridState()
-    val foldersListState = LazyListState()
 
     
     private val db = PinfoldDatabase.get(application)
@@ -66,7 +64,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val searchActiveState = MutableStateFlow(false)
     private val importantOnly = MutableStateFlow(false)
     private val reminderOnly = MutableStateFlow(false)
-    private val foldersOnly = MutableStateFlow(false)
 
     init {
         viewModelScope.launch {
@@ -79,7 +76,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     val searchActive: StateFlow<Boolean> = searchActiveState.asStateFlow()
     val importantFilter: StateFlow<Boolean> = importantOnly.asStateFlow()
     val reminderFilter: StateFlow<Boolean> = reminderOnly.asStateFlow()
-    val folderFilter: StateFlow<Boolean> = foldersOnly.asStateFlow()
 
     val reminderIds = db.reminderDao().observeAll()
         .combine(importantOnly) { reminders, _ -> reminders.map { it.bookmarkId }.toSet() }
@@ -127,7 +123,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             query.value = ""
             importantOnly.value = false
             reminderOnly.value = false
-            foldersOnly.value = false
         }
     }
 
@@ -139,14 +134,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleReminderFilter() {
         reminderOnly.value = !reminderOnly.value
         viewModelScope.launch { settingsRepository.set("reminderFilter", reminderOnly.value) }
-    }
-
-    fun toggleFolderFilter() {
-        foldersOnly.value = !foldersOnly.value
-        if (foldersOnly.value) {
-            importantOnly.value = false
-            reminderOnly.value = false
-        }
     }
 
     fun selectTab(value: HomeTab) {

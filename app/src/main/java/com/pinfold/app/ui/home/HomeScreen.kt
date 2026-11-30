@@ -101,7 +101,6 @@ fun HomeScreen(
     val query by viewModel.searchQuery.collectAsState()
     val searchActive by viewModel.searchActive.collectAsState()
     val reminderIds by viewModel.reminderIds.collectAsState()
-    val folderFilter by viewModel.folderFilter.collectAsState()
     val context = LocalContext.current
     val vaultGridState = remember { LazyStaggeredGridState() }
     val gridState = if (privateOnly) vaultGridState else viewModel.gridState
@@ -149,19 +148,6 @@ fun HomeScreen(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
-        if (folderFilter) {
-            SiteFoldersView(
-                items = distinctItems,
-                hideBranding = settings.hidePosterBranding,
-                context = context,
-                state = viewModel.foldersListState,
-                onOpen = { chosen ->
-                    DiagnosticsLog.uiAction("Home", "Open details from folder")
-                    viewModel.recordOpen(chosen.bookmark)
-                    onOpen(chosen)
-                },
-            )
-        } else {
         LazyVerticalStaggeredGrid(
             state = gridState,
             columns = StaggeredGridCells.Fixed(settings.cardColumns.coerceIn(1, 4)),
@@ -225,7 +211,6 @@ fun HomeScreen(
                     hideBranding = settings.hidePosterBranding,
                 )
             }
-        }
         }
     }
         quickMenu?.let { chosen ->

@@ -50,12 +50,10 @@ import kotlinx.coroutines.delay
 fun FilterRail(
     important: Boolean,
     due: Boolean,
-    folders: Boolean = false,
     dueCount: Int,
     visible: Boolean,
     onImportant: () -> Unit,
     onDue: () -> Unit,
-    onFolders: () -> Unit = {},
     onGoToTop: () -> Unit = {},
     modifier: Modifier = Modifier,
     selectionActive: Boolean = false,
@@ -156,14 +154,6 @@ fun FilterRail(
                         selected = due,
                         count = dueCount,
                         onToggle = onDue,
-                        onTooltip = { tooltip = it },
-                    )
-                    RailSlot(
-                        icon = AppIcons.Collection,
-                        name = "Folders",
-                        selected = folders,
-                        count = 0,
-                        onToggle = onFolders,
                         onTooltip = { tooltip = it },
                     )
                     RailSlot(
