@@ -92,6 +92,7 @@ import com.pinfold.app.ui.components.GlassMenuOverlay
 import com.pinfold.app.ui.components.ReminderPickerDialog
 import com.pinfold.app.ui.components.shareText
 import com.pinfold.app.ui.glass.GlassCircle
+import com.pinfold.app.ui.glass.GlassHost
 import com.pinfold.app.ui.glass.GlassPill
 import com.pinfold.app.ui.glass.GlassTextField
 import com.pinfold.app.ui.glass.SavelinGlassDialog
@@ -261,7 +262,11 @@ fun DetailScreen(
         }
     }
 
-    val screenHeightPx = LocalWindowInfo.current.containerSize.height.toFloat()
+    val screenSize = LocalWindowInfo.current.containerSize
+    val screenHeightPx = screenSize.height.toFloat()
+    val seamPx = if (detailAmbientBackground && path != null) {
+        minOf(screenSize.width.toFloat() / aspect, screenHeightPx * 0.72f)
+    } else 0f
     val swipeThreshold = remember(screenHeightPx) { swipeThresholdPx(screenHeightPx) }
     val dragAccumulated = remember { mutableStateOf(0f) }
     val dragConsumed = remember { mutableStateOf(false) }
@@ -308,21 +313,25 @@ fun DetailScreen(
                 })
             },
     ) {
+        GlassHost(
+            modifier = Modifier.fillMaxSize(),
+            paint = {
+                if (detailAmbientBackground) {
+                    AmbientBackdrop(ambience, seamPx, reduceMotion, themeFloor)
+                    LaunchedEffect(ambience.source, seamPx) {
+                        ArtworkDiagnostics.record(
+                            ArtworkSnapshot(source = ambience.source, seamPx = seamPx.toInt()),
+                        )
+                    }
+                } else {
+                    Box(Modifier.fillMaxSize().background(themeFloor))
+                }
+            },
+        ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val naturalHeight = maxWidth / aspect
             val heroHeight = minOf(naturalHeight, maxHeight * 0.72f)
             val heroScale = ContentScale.FillWidth
-            val seamPx = if (detailAmbientBackground && path != null) {
-                with(LocalDensity.current) { heroHeight.toPx() }
-            } else 0f
-            if (detailAmbientBackground) {
-                AmbientBackdrop(ambience, seamPx, reduceMotion, themeFloor)
-                LaunchedEffect(ambience.source, seamPx) {
-                    ArtworkDiagnostics.record(
-                        ArtworkSnapshot(source = ambience.source, seamPx = seamPx.toInt()),
-                    )
-                }
-            }
             SharpHero(path, themeFloor, heroHeight, heroScale, context, path + "#" + bookmark.updatedAt + "#" + refreshTick)
             val density = LocalDensity.current
             val bottomOffset = with(density) {
@@ -495,6 +504,7 @@ fun DetailScreen(
         if (copyToast) DiagnosticsToast("Link copied") { copyToast = false }
         imageToast?.let { DiagnosticsToast(it) { imageToast = null } }
         starToast?.let { DiagnosticsToast(it) { starToast = null } }
+        }
     }
 }
 

@@ -148,13 +148,8 @@ internal class HighlightNode(
                 highlightLayer.record(safeSize) {
                     try {
                         translate(1f, 1f) {
-                            val canvas = drawContext.canvas
-                            canvas.save()
-                            try {
-                                canvas.clipOutline(outline, clipPath)
-                                canvas.drawOutline(outline, paint)
-                            } finally {
-                                canvas.restore()
+                            clipOutline(outline, clipPath) {
+                                drawOutline(outline, paint)
                             }
                         }
                     } catch (t: Throwable) {

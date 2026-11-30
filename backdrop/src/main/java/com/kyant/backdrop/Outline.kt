@@ -6,19 +6,21 @@
 
 package com.kyant.backdrop
 
-import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 
-internal fun Canvas.clipOutline(outline: Outline, path: Path?) {
+internal fun DrawScope.clipOutline(outline: Outline, path: Path?, block: DrawScope.() -> Unit) {
     when (outline) {
-        is Outline.Rectangle -> clipRect(outline.rect)
+        is Outline.Rectangle -> clipRect(outline.rect, block = block)
         is Outline.Rounded -> {
-            path!!.rewind()
-            path.addRoundRect(outline.roundRect)
-            clipPath(path)
+            val clip = path ?: Path()
+            clip.rewind()
+            clip.addRoundRect(outline.roundRect)
+            clipPath(clip, block = block)
         }
-
-        is Outline.Generic -> clipPath(outline.path)
+        is Outline.Generic -> clipPath(outline.path, block = block)
     }
 }

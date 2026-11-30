@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -122,29 +123,19 @@ internal class InnerShadowNode(
             }
             shadowLayer.record {
                 try {
-                    val canvas = drawContext.canvas
-                    canvas.save()
-                    try {
-                        canvas.clipOutline(outline, clipPath)
-                        canvas.drawOutline(outline, paint)
-                        canvas.translate(offsetX, offsetY)
-                        canvas.drawOutline(outline, ShadowMaskPaint)
-                        canvas.translate(-offsetX, -offsetY)
-                    } finally {
-                        canvas.restore()
+                    clipOutline(outline, clipPath) {
+                        drawOutline(outline, paint)
+                        translate(offsetX, offsetY) {
+                            drawOutline(outline, ShadowMaskPaint)
+                        }
                     }
                 } catch (t: Throwable) {
                     Log.e("SavelinBackdrop", "layer record failed", t)
                 }
             }
 
-            val canvas = drawContext.canvas
-            canvas.save()
-            try {
-                canvas.clipOutline(outline, clipPath)
+            clipOutline(outline, clipPath) {
                 drawLayer(shadowLayer)
-            } finally {
-                canvas.restore()
             }
         }
     }

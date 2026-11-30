@@ -157,15 +157,13 @@ object ComponentGlass {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         chipEffect = p.getString("chipEffect", "LIGHT") ?: "LIGHT"
         GlassComponent.entries.forEach { c ->
-            modes[c] = runCatching {
-                ComponentStyleMode.valueOf(p.getString("comp_${c.name}_mode", ComponentStyleMode.GLOBAL.name)!!)
-            }.getOrDefault(ComponentStyleMode.GLOBAL)
-            p.getString("comp_${c.name}_style", null)?.let { ComponentGlassStyle.decode(it) }?.let { customs[c] = it }
+            modes[c] = ComponentStyleMode.GLOBAL
+            customs.remove(c)
         }
         invalidate()
     }
 
-    fun mode(component: GlassComponent): ComponentStyleMode = modes[component] ?: ComponentStyleMode.GLOBAL
+    fun mode(component: GlassComponent): ComponentStyleMode = ComponentStyleMode.GLOBAL
 
     fun setChipEffect(context: Context, value: String) {
         chipEffect = value
@@ -174,13 +172,14 @@ object ComponentGlass {
     }
 
     /** A group going Custom starts from a copy of the values it currently shows. */
-    fun custom(component: GlassComponent): ComponentGlassStyle = customs[component] ?: mainThemeStyle()
+    fun custom(component: GlassComponent): ComponentGlassStyle = mainThemeStyle()
 
     fun setMode(context: Context, component: GlassComponent, mode: ComponentStyleMode) {
-        modes[component] = mode
-        if (mode == ComponentStyleMode.CUSTOM && !customs.containsKey(component)) customs[component] = effective(component)
+        modes[component] = ComponentStyleMode.GLOBAL
+        customs.remove(component)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString("comp_${component.name}_mode", mode.name).apply()
+            .remove("comp_${component.name}_mode")
+            .remove("comp_${component.name}_style").apply()
         invalidate()
     }
 
@@ -206,11 +205,7 @@ object ComponentGlass {
     }
 
     /** Where a group's values come from, for the settings UI's "source of values" labels. */
-    fun source(component: GlassComponent): String = when (mode(component)) {
-        ComponentStyleMode.CUSTOM -> "Custom values"
-        ComponentStyleMode.MATCH_BUTTONS -> "Match buttons"
-        ComponentStyleMode.GLOBAL -> "Main theme"
-    }
+    fun source(component: GlassComponent): String = "Main theme"
 
     private fun mainThemeStyle(): ComponentGlassStyle {
         val s = GlassSettings.style
@@ -251,12 +246,10 @@ object ComponentGlass {
         titleHeader = titleHeader || c == GlassComponent.POPUPS,
     )
 
-    private fun buttonsEffective(): ComponentGlassStyle =
-        if (mode(GlassComponent.BUTTONS) == ComponentStyleMode.CUSTOM) custom(GlassComponent.BUTTONS) else mainThemeStyle()
+    private fun buttonsEffective(): ComponentGlassStyle = mainThemeStyle()
 
-    /** Resolved style for a group; [override] stands for a single element's own style. */
+    /** Resolved style for a group. Every group follows the one main theme (Material setting). */
     fun resolve(component: GlassComponent, override: ComponentGlassStyle? = null): ComponentGlassStyle {
-        if (override != null) return override
         return cache[component] ?: mainThemeStyle().forComponent(component).also { cache[component] = it }
     }
 
@@ -267,11 +260,7 @@ object ComponentGlass {
         revision++
         cache.clear()
         GlassComponent.entries.forEach { c ->
-            cache[c] = when (mode(c)) {
-                ComponentStyleMode.GLOBAL -> mainThemeStyle().forComponent(c)
-                ComponentStyleMode.CUSTOM -> custom(c).forComponent(c)
-                ComponentStyleMode.MATCH_BUTTONS -> buttonsEffective().forComponent(c)
-            }
+            cache[c] = mainThemeStyle().forComponent(c)
         }
     }
 }
