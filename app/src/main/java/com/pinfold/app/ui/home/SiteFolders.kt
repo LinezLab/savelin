@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -100,6 +101,7 @@ internal fun SiteFoldersView(
     items: List<BookmarkWithTags>,
     hideBranding: Boolean,
     context: Context,
+    state: LazyListState,
     onOpen: (BookmarkWithTags) -> Unit,
 ) {
     val groups = remember(items) {
@@ -117,7 +119,8 @@ internal fun SiteFoldersView(
         return
     }
     LazyColumn(
-        Modifier.fillMaxSize(),
+        state = state,
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {

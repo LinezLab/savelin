@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +56,7 @@ fun FilterRail(
     onImportant: () -> Unit,
     onDue: () -> Unit,
     onFolders: () -> Unit = {},
+    onGoToTop: () -> Unit = {},
     modifier: Modifier = Modifier,
     selectionActive: Boolean = false,
     selectedCount: Int = 0,
@@ -80,14 +80,15 @@ fun FilterRail(
         Box(
             Modifier
                 .width(60.dp)
-                .height(if (selectionActive) 372.dp else 176.dp)
+                .height(if (selectionActive) 372.dp else 232.dp)
                 .graphicsLayer { alpha = opacity; translationX = slide }
                 .toastGlass(GlassCapsule)
                 .clip(GlassCapsule),
             contentAlignment = Alignment.Center,
         ) {
+            val railScroll = rememberScrollState()
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                Modifier.fillMaxWidth().iosVerticalScroll(railScroll),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -163,6 +164,14 @@ fun FilterRail(
                         selected = folders,
                         count = 0,
                         onToggle = onFolders,
+                        onTooltip = { tooltip = it },
+                    )
+                    RailSlot(
+                        icon = AppIcons.Sort,
+                        name = "Go to top",
+                        selected = false,
+                        count = 0,
+                        onToggle = onGoToTop,
                         onTooltip = { tooltip = it },
                     )
                 }

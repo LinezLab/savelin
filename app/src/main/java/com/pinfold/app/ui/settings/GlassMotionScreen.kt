@@ -155,25 +155,6 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
             }
         }
 
-        SettingsSection("SCREEN TRANSITIONS") {
-            SettingsCard {
-                GlassDropdown(
-                    label = "Transition",
-                    options = listOf("GLASS_MORPH", "SHARED_X", "SHARED_Y", "FADE_THROUGH", "SLIDE", "SCALE_FADE", "NONE"),
-                    selected = settings.transitionType,
-                    onSelect = { viewModel.setSetting("transitionType", it) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                GlassDropdown(
-                    label = "Curve",
-                    options = listOf("DRAWER", "STANDARD", "EMPHASIZED", "EASE_IN_OUT", "LINEAR"),
-                    selected = settings.transitionCurve,
-                    onSelect = { viewModel.setSetting("transitionCurve", it) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                FineSlider("Duration ×", settings.animationSpeed, 0.3f..3f) { viewModel.setAnimationSpeed(it) }
-            }
-        }
         SettingsCard {
             SettingsRow(icon = AppIcons.Undo, tileColor = Candy.Tomato, title = "Reset to defaults", onClick = {
                 GlassSettings.update(context, GlassStyle.Default)

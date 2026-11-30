@@ -2,6 +2,7 @@ package com.pinfold.app.ui.home
 
 import android.app.Application
 import android.net.Uri
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -49,6 +50,14 @@ import java.io.File
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
     val gridState = LazyStaggeredGridState()
+    val foldersListState = LazyListState()
+
+    fun goToTop() {
+        viewModelScope.launch {
+            gridState.animateScrollToItem(0)
+            foldersListState.animateScrollToItem(0)
+        }
+    }
     private val db = PinfoldDatabase.get(application)
     private val repository = BookmarkRepository(db.bookmarkDao(), db.tagDao())
     private val settingsRepository = SettingsRepository(application)
@@ -156,7 +165,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun setReduceMotion(value: Boolean) = viewModelScope.launch { settingsRepository.setReduceMotion(value) }
     fun setReduceTransparency(value: Boolean) = viewModelScope.launch { settingsRepository.setReduceTransparency(value) }
     fun setHaptics(value: String) = viewModelScope.launch { settingsRepository.setHaptics(value) }
-    fun setAnimationSpeed(value: Float) = viewModelScope.launch { settingsRepository.setAnimationSpeed(value) }
     fun setUserAgent(value: String) = viewModelScope.launch { settingsRepository.setPreviewUserAgent(value) }
     fun setProxies(value: Boolean) = viewModelScope.launch { settingsRepository.setProxiesEnabled(value) }
     fun setProxyTemplate(value: String) = viewModelScope.launch { settingsRepository.setProxyTemplate(value) }

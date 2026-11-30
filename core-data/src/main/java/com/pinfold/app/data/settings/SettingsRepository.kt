@@ -32,8 +32,6 @@ data class AppSettings(
     val reduceMotion: Boolean = false,
     val glassPreset: String = "LIQUID",
     val motionPreset: String = "NORMAL",
-    val transition: String = "GLASS_MORPH",
-    val animationSpeed: Float = 1f,
     val haptics: String = "LIGHT",
     val holdDelayMs: Int = 350,
     val holdEffect: String = "MAGNIFY",
@@ -78,8 +76,6 @@ data class AppSettings(
     val immersiveMode: Boolean = false,
     val adaptiveLuminance: Boolean = false,
     val touchHoldEffect: Boolean = true,
-    val transitionType: String = "GLASS_MORPH",
-    val transitionCurve: String = "DRAWER",
     val backgroundType: String = "GENERATED",
     val backgroundStyle: String = "PETALS",
     val backgroundHue: Float = 220f,
@@ -115,8 +111,6 @@ class SettingsRepository(private val context: Context) {
             reduceMotion = p[Keys.reduceMotion] ?: false,
             glassPreset = p[Keys.glassPreset] ?: "LIQUID",
             motionPreset = p[Keys.motionPreset] ?: "NORMAL",
-            transition = p[Keys.transition] ?: "GLASS_MORPH",
-            animationSpeed = p[Keys.animationSpeed] ?: 1f,
             haptics = p[Keys.haptics] ?: "LIGHT",
             holdDelayMs = p[Keys.holdDelayMs] ?: 350,
             holdEffect = p[Keys.holdEffect] ?: "MAGNIFY",
@@ -161,8 +155,6 @@ class SettingsRepository(private val context: Context) {
             immersiveMode = p[Keys.immersiveMode] ?: false,
             adaptiveLuminance = p[Keys.adaptiveLuminance] ?: false,
             touchHoldEffect = p[Keys.touchHoldEffect] ?: true,
-            transitionType = p[Keys.transitionType] ?: "GLASS_MORPH",
-            transitionCurve = p[Keys.transitionCurve] ?: "DRAWER",
             backgroundType = p[Keys.backgroundType] ?: "GENERATED",
             backgroundStyle = p[Keys.backgroundStyle] ?: "PETALS",
             backgroundHue = p[Keys.backgroundHue] ?: 220f,
@@ -192,8 +184,6 @@ class SettingsRepository(private val context: Context) {
     suspend fun setReduceMotion(value: Boolean) = put(Keys.reduceMotion, value)
     suspend fun setGlassPreset(value: String) = put(Keys.glassPreset, value)
     suspend fun setMotionPreset(value: String) = put(Keys.motionPreset, value)
-    suspend fun setTransition(value: String) = put(Keys.transition, value)
-    suspend fun setAnimationSpeed(value: Float) = put(Keys.animationSpeed, value)
     suspend fun setHaptics(value: String) = put(Keys.haptics, value)
     suspend fun setHoldDelay(value: Int) = put(Keys.holdDelayMs, value)
     suspend fun setHoldEffect(value: String) = put(Keys.holdEffect, value)
@@ -272,8 +262,6 @@ class SettingsRepository(private val context: Context) {
         val reduceMotion = booleanPreferencesKey("reduce_motion")
         val glassPreset = stringPreferencesKey("glass_preset")
         val motionPreset = stringPreferencesKey("motion_preset")
-        val transition = stringPreferencesKey("transition")
-        val animationSpeed = floatPreferencesKey("animation_speed")
         val haptics = stringPreferencesKey("haptics")
         val holdDelayMs = intPreferencesKey("hold_delay_ms")
         val holdEffect = stringPreferencesKey("hold_effect")
@@ -318,8 +306,6 @@ class SettingsRepository(private val context: Context) {
         val immersiveMode = booleanPreferencesKey("immersiveMode")
         val adaptiveLuminance = booleanPreferencesKey("adaptiveLuminance")
         val touchHoldEffect = booleanPreferencesKey("touchHoldEffect")
-        val transitionType = stringPreferencesKey("transitionType")
-        val transitionCurve = stringPreferencesKey("transitionCurve")
         val backgroundType = stringPreferencesKey("backgroundType")
         val backgroundStyle = stringPreferencesKey("backgroundStyle")
         val backgroundHue = floatPreferencesKey("backgroundHue")

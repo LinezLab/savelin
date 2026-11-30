@@ -154,6 +154,7 @@ fun HomeScreen(
                 items = distinctItems,
                 hideBranding = settings.hidePosterBranding,
                 context = context,
+                state = viewModel.foldersListState,
                 onOpen = { chosen ->
                     DiagnosticsLog.uiAction("Home", "Open details from folder")
                     viewModel.recordOpen(chosen.bookmark)
@@ -173,7 +174,7 @@ fun HomeScreen(
             ),
             verticalItemSpacing = spacing,
             horizontalArrangement = Arrangement.spacedBy(spacing),
-            flingBehavior = rememberIosFlingBehavior(),
+            flingBehavior = rememberIosFlingBehavior(reduceMotion = settings.reduceMotion),
             overscrollEffect = rememberIosOverscrollEffect(),
         ) {
             item(span = StaggeredGridItemSpan.FullLine) {

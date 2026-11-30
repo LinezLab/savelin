@@ -494,6 +494,7 @@ fun App(
                     onImportant = onToggleImportantFilter,
                     onDue = onToggleReminderFilter,
                     onFolders = viewModel::toggleFolderFilter,
+                    onGoToTop = viewModel::goToTop,
                     modifier = Modifier.align(Alignment.BottomEnd),
                     selectionActive = selectedIds.isNotEmpty(),
                     selectedCount = selectedIds.size,
