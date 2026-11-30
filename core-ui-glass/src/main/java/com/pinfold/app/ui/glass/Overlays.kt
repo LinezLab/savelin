@@ -164,7 +164,10 @@ fun GlassDialog(
                         )
                         Spacer(Modifier.height(10.dp))
                     }
-                    Column(Modifier.revealRow(contentReveal).heightIn(max = 420.dp).glassVerticalScroll(rememberScrollState())) { content() }
+                    Column(
+                        Modifier.revealRow(contentReveal).heightIn(max = 420.dp).glassVerticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) { content() }
                     if (confirm != null || dismiss != null) {
                         Spacer(Modifier.height(20.dp))
                         Row(
