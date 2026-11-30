@@ -287,7 +287,7 @@ class SettingsRepository(private val context: Context) {
         val cardCaptionStyle = stringPreferencesKey("card_caption_style")
         val cardTitleLines = intPreferencesKey("card_title_lines")
         val cardShowAuthorLine = booleanPreferencesKey("card_show_author")
-        val hidePosterBranding = booleanPreferencesKey("hide_poster_branding")
+        val hidePosterBranding = booleanPreferencesKey("hidePosterBranding")
         val limitTallImages = booleanPreferencesKey("limit_tall_images")
         val trueBlack = booleanPreferencesKey("trueBlack")
         val themeMode = stringPreferencesKey("themeMode")
