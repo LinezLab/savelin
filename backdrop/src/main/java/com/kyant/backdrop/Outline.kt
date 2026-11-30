@@ -14,7 +14,13 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 
 internal fun DrawScope.clipOutline(outline: Outline, path: Path?, block: DrawScope.() -> Unit) {
     when (outline) {
-        is Outline.Rectangle -> clipRect(outline.rect, block = block)
+        is Outline.Rectangle -> clipRect(
+            left = outline.rect.left,
+            top = outline.rect.top,
+            right = outline.rect.right,
+            bottom = outline.rect.bottom,
+            block = block,
+        )
         is Outline.Rounded -> {
             val clip = path ?: Path()
             clip.rewind()
