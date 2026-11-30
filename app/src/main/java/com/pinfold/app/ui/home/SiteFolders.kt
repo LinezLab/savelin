@@ -140,6 +140,14 @@ private fun SiteFolderCard(
     val newest = remember(bookmarks) { bookmarks.sortedByDescending { it.bookmark.createdAt } }
     val shape = remember { folderShape() }
     val front = remember { frontShape() }
+    val lensShape = remember {
+        RoundedCornerShape(
+            topStart = 16.dp,
+            topEnd = 40.dp,
+            bottomStart = 20.dp,
+            bottomEnd = 20.dp,
+        )
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
         Box(Modifier.fillMaxWidth().height(224.dp)) {
             Box(
@@ -188,7 +196,7 @@ private fun SiteFolderCard(
             Box(
                 Modifier.matchParentSize().clip(front)
                     .glass(
-                        shape = front,
+                        shape = lensShape,
                         wash = accent.copy(alpha = 0.26f),
                         blur = 14.dp,
                         lensHeight = 12.dp,
@@ -206,7 +214,7 @@ private fun SiteFolderCard(
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height * 0.25f),
                         )
                     }
-                    .pressable(onClick = { expanded.value = !expanded.value }, pressedRim = front),
+                    .pressable(onClick = { expanded.value = !expanded.value }, pressedRim = lensShape),
             ) {
                 GlassPill(
                     onClick = { expanded.value = !expanded.value },
