@@ -60,7 +60,8 @@ internal fun siteTitle(host: String): String {
 }
 
 private fun siteAccent(host: String): Color {
-    val index = (host.hashCode().toLong and Long.MAX_VALUE).mod(SiteAccents.size.toLong()).toInt()
+    val hash = host.hashCode().toLong() and Long.MAX_VALUE
+    val index = (hash % SiteAccents.size).toInt()
     return SiteAccents[index]
 }
 
