@@ -34,7 +34,11 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0"
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew lintDebug testDebugUnitTest --stacktrace
+      - run: ./gradlew lintDebug testDebugUnitTest --stacktrace 2>&1 | tee gradle-check.log
+      - name: Diagnose failed check
+        if: failure()
+        run: |
+          while IFS= read -r line; do echo "::error::$line"; done < <(grep -E "^(e: |.*error:|FAILURE:)" gradle-check.log | head -n 20)
       - uses: actions/upload-artifact@v7
         if: always()
         with:
