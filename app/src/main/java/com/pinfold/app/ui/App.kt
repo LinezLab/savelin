@@ -137,6 +137,7 @@ fun App(
     val dueCount by viewModel.reminderIds.collectAsState()
     val importantFilter by viewModel.importantFilter.collectAsState()
     val reminderFilter by viewModel.reminderFilter.collectAsState()
+    val folderFilter by viewModel.folderFilter.collectAsState()
     val ordered = remember(items) { items.distinctBy { it.bookmark.id } }
     val liveDetail = detail?.let { snap -> items.firstOrNull { it.bookmark.id == snap.bookmark.id } ?: snap }
     val selectionPool = remember(items, privateItems) { (items + privateItems).distinctBy { it.bookmark.id } }
@@ -487,10 +488,12 @@ fun App(
                 FilterRail(
                     important = importantFilter,
                     due = reminderFilter,
+                    folders = folderFilter,
                     dueCount = dueCount.size,
                     visible = !searchActive,
                     onImportant = onToggleImportantFilter,
                     onDue = onToggleReminderFilter,
+                    onFolders = viewModel::toggleFolderFilter,
                     modifier = Modifier.align(Alignment.BottomEnd),
                     selectionActive = selectedIds.isNotEmpty(),
                     selectedCount = selectedIds.size,

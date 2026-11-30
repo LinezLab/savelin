@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,10 +51,12 @@ import kotlinx.coroutines.delay
 fun FilterRail(
     important: Boolean,
     due: Boolean,
+    folders: Boolean = false,
     dueCount: Int,
     visible: Boolean,
     onImportant: () -> Unit,
     onDue: () -> Unit,
+    onFolders: () -> Unit = {},
     modifier: Modifier = Modifier,
     selectionActive: Boolean = false,
     selectedCount: Int = 0,
@@ -76,13 +80,14 @@ fun FilterRail(
         Box(
             Modifier
                 .width(60.dp)
-                .height(if (selectionActive) 372.dp else 116.dp)
+                .height(if (selectionActive) 372.dp else 176.dp)
                 .graphicsLayer { alpha = opacity; translationX = slide }
                 .toastGlass(GlassCapsule)
                 .clip(GlassCapsule),
             contentAlignment = Alignment.Center,
         ) {
             Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -150,6 +155,14 @@ fun FilterRail(
                         selected = due,
                         count = dueCount,
                         onToggle = onDue,
+                        onTooltip = { tooltip = it },
+                    )
+                    RailSlot(
+                        icon = AppIcons.Collection,
+                        name = "Folders",
+                        selected = folders,
+                        count = 0,
+                        onToggle = onFolders,
                         onTooltip = { tooltip = it },
                     )
                 }

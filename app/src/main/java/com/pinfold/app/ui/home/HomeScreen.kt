@@ -101,6 +101,7 @@ fun HomeScreen(
     val query by viewModel.searchQuery.collectAsState()
     val searchActive by viewModel.searchActive.collectAsState()
     val reminderIds by viewModel.reminderIds.collectAsState()
+    val folderFilter by viewModel.folderFilter.collectAsState()
     val context = LocalContext.current
     val vaultGridState = remember { LazyStaggeredGridState() }
     val gridState = if (privateOnly) vaultGridState else viewModel.gridState
@@ -148,6 +149,18 @@ fun HomeScreen(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
+        if (folderFilter) {
+            SiteFoldersView(
+                items = distinctItems,
+                hideBranding = settings.hidePosterBranding,
+                context = context,
+                onOpen = { chosen ->
+                    DiagnosticsLog.uiAction("Home", "Open details from folder")
+                    viewModel.recordOpen(chosen.bookmark)
+                    onOpen(chosen)
+                },
+            )
+        } else {
         LazyVerticalStaggeredGrid(
             state = gridState,
             columns = StaggeredGridCells.Fixed(settings.cardColumns.coerceIn(1, 4)),
@@ -208,8 +221,10 @@ fun HomeScreen(
                             } else null
                         }
                     },
+                    hideBranding = settings.hidePosterBranding,
                 )
             }
+        }
         }
     }
         quickMenu?.let { chosen ->
@@ -252,22 +267,23 @@ fun HomeScreen(
 }
 
 @Composable
-private fun BookmarkCard(
+internal fun BookmarkCard(
     modifier: Modifier = Modifier,
     item: BookmarkWithTags,
-    scrolling: Boolean,
-    selected: Boolean,
-    selectionMode: Boolean,
-    onStartSelection: () -> Unit,
-    onToggleSelected: () -> Unit,
-    hasReminder: Boolean,
-    titleLines: Int,
-    showAuthorLine: Boolean,
-    captionStyle: String,
-    limitTall: Boolean,
-    onMore: () -> Unit,
-    onClick: () -> Unit,
-    imageModel: () -> Any?,
+    scrolling: Boolean = false,
+    selected: Boolean = false,
+    selectionMode: Boolean = false,
+    onStartSelection: () -> Unit = {},
+    onToggleSelected: () -> Unit = {},
+    hasReminder: Boolean = false,
+    titleLines: Int = 1,
+    showAuthorLine: Boolean = false,
+    captionStyle: String = "BELOW",
+    limitTall: Boolean = false,
+    onMore: () -> Unit = {},
+    onClick: () -> Unit = {},
+    imageModel: () -> Any? = { null },
+    hideBranding: Boolean = false,
 ) {
     val appear = remember { Animatable(if (scrolling) 1f else 0f) }
     LaunchedEffect(Unit) { if (!scrolling) appear.animateTo(1f, IosMotion.Layout) }
@@ -329,7 +345,7 @@ private fun BookmarkCard(
             },
             opaque = true,
             content = {
-                Row(
+                if (!hideBranding) Row(
                     Modifier.fillMaxWidth().padding(6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
@@ -388,7 +404,7 @@ private fun BookmarkCard(
         if (captionStyle != "IMAGE_ONLY") {
             Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.fillMaxWidth(0.85f)) {
-                    if (titleLines > 0) {
+                    if (titleLines > 0 && !hideBranding) {
                         Text(
                             bookmark.displayTitle.ifBlank { bookmark.title.ifBlank { bookmark.url } },
                             color = clear.onGlass,

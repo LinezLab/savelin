@@ -107,6 +107,9 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
             SettingsCard {
                 SettingsChoiceRow(AppIcons.Filter, Candy.Grape, "Columns", settings.cardColumns.toString(), (1..4).map { it.toString() }) { viewModel.setCardColumns(it.toInt()) }
                 SettingsChoiceRow(AppIcons.Compact, Candy.Bubblegum, "Card caption", settings.cardCaptionStyle, listOf("BELOW", "GLASS_STRIP", "IMAGE_ONLY")) { viewModel.setCardCaptionStyle(it) }
+                SettingsRow(AppIcons.Hide, Candy.Grape, "Hide icons and title on posters", trailing = {
+                    GlassSwitch(settings.hidePosterBranding) { viewModel.setSetting("hidePosterBranding", it) }
+                })
             }
         }
 

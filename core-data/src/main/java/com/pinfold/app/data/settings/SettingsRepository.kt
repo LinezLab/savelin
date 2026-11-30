@@ -47,6 +47,7 @@ data class AppSettings(
     val cardCaptionStyle: String = "BELOW",
     val cardTitleLines: Int = 1,
     val cardShowAuthorLine: Boolean = false,
+    val hidePosterBranding: Boolean = false,
     val limitTallImages: Boolean = false,
     val trueBlack: Boolean = false,
     val themeMode: String = "AUTO",
@@ -129,6 +130,7 @@ class SettingsRepository(private val context: Context) {
             cardCaptionStyle = p[Keys.cardCaptionStyle] ?: "BELOW",
             cardTitleLines = p[Keys.cardTitleLines] ?: 1,
             cardShowAuthorLine = p[Keys.cardShowAuthorLine] ?: false,
+            hidePosterBranding = p[Keys.hidePosterBranding] ?: false,
             limitTallImages = p[Keys.limitTallImages] ?: false,
             trueBlack = p[Keys.trueBlack] ?: false,
             themeMode = p[Keys.themeMode] ?: "AUTO",
@@ -285,6 +287,7 @@ class SettingsRepository(private val context: Context) {
         val cardCaptionStyle = stringPreferencesKey("card_caption_style")
         val cardTitleLines = intPreferencesKey("card_title_lines")
         val cardShowAuthorLine = booleanPreferencesKey("card_show_author")
+        val hidePosterBranding = booleanPreferencesKey("hide_poster_branding")
         val limitTallImages = booleanPreferencesKey("limit_tall_images")
         val trueBlack = booleanPreferencesKey("trueBlack")
         val themeMode = stringPreferencesKey("themeMode")
