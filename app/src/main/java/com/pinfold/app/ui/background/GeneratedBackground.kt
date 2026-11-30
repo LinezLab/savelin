@@ -139,14 +139,16 @@ private fun DrawScope.aurora(t: Float, palette: List<Color>, soft: Boolean, wobb
 
 private fun DrawScope.mesh(t: Float, palette: List<Color>, soft: Boolean, wobble: Float) {
     val reach = maxOf(size.width, size.height).coerceAtLeast(0f)
+    val angle = 2f * Math.PI.toFloat() * t
     for (row in 0..2) {
         for (col in 0..2) {
             val i = row * 3 + col
-            val driftX = 0.06f * sin(2 * Math.PI * (t + i * 0.11f)).toFloat() * wobble
-            val driftY = 0.06f * cos(2 * Math.PI * (t + i * 0.17f)).toFloat() * wobble
+            val driftX = (0.052f * sin(angle + i * 0.11f) + 0.018f * sin(angle * 0.47f + i * 0.29f)) * wobble
+            val driftY = (0.052f * cos(angle * 0.83f + i * 0.17f) + 0.018f * cos(angle * 0.53f + i * 0.23f)) * wobble
             val centre = Offset(size.width * ((col + 0.5f) / 3f + driftX), size.height * ((row + 0.5f) / 3f + driftY))
             val c = palette[i % palette.size]
-            val radius = (reach * 0.5f).coerceAtLeast(0f)
+            val breathe = 1f + 0.06f * sin(angle * 0.71f + i * 0.13f)
+            val radius = (reach * 0.5f * breathe).coerceAtLeast(0f)
             drawCircle(
                 Brush.radialGradient(
                     if (soft) listOf(c.copy(alpha = 0.78f), c.copy(alpha = 0.28f), Color.Transparent)
