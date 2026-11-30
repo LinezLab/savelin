@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -143,6 +144,8 @@ fun GlassDialog(
                 shape = RoundedRectangle(34.dp),
                 wash = c.frost,
                 blur = 16.dp,
+                lensHeight = 24.dp,
+                lensAmount = 36.dp,
             ) {
                 Column(
                     Modifier.padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 18.dp),
@@ -270,6 +273,8 @@ fun GlassSheet(
                 shape = RoundedRectangle(32.dp),
                 wash = c.frost,
                 blur = 16.dp,
+                lensHeight = 24.dp,
+                lensAmount = 36.dp,
             ) {
                 Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(36.dp, 5.dp).clip(Capsule).background(c.inkFaint.copy(alpha = 0.35f)))
@@ -349,6 +354,8 @@ fun MenuCard(modifier: Modifier = Modifier, shape: androidx.compose.ui.graphics.
         shape = shape,
         wash = c.frost,
         blur = 12.dp + 4.dp * GlassSettings.style.blur,
+        lensHeight = 24.dp,
+        lensAmount = 36.dp,
         luminance = luminance,
     ) {
         val ink = adaptiveInk(luminance, c.ink)
@@ -369,13 +376,17 @@ fun GlassMenu(anchor: Rect, onDismiss: () -> Unit, items: List<GlassMenuItem>) {
         items.forEachIndexed { i, item ->
             val row = rememberMenuRow(i)
             Row(
-                Modifier.fillMaxWidth().revealRow(row).pressable({
-                    if (!closing) {
-                        closing = true
-                        onDismiss()
-                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ item.onClick() }, MenuGoneMillis)
-                    }
-                }).padding(horizontal = 16.dp, vertical = 11.dp),
+                Modifier.fillMaxWidth().revealRow(row).pressable(
+                    onClick = {
+                        if (!closing) {
+                            closing = true
+                            onDismiss()
+                            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ item.onClick() }, MenuGoneMillis)
+                        }
+                    },
+                    onLongClick = {},
+                    pressedRim = RoundedCornerShape(12.dp),
+                ).padding(horizontal = 16.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(item.label, style = ClearType.BodyStrong, color = if (item.destructive) Candy.Tomato else LocalGlassInk.current, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)

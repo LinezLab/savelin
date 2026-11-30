@@ -16,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -110,6 +111,8 @@ fun GlassCard(
     shape: Shape = RoundedRectangle(28.dp),
     wash: Color = clear.glass,
     blur: Dp = 8.dp,
+    lensHeight: Dp = 16.dp,
+    lensAmount: Dp = 24.dp,
     styleOverride: GlassStyle? = null,
     luminance: GlassLuminance? = null,
     scaleByStyle: Boolean = true,
@@ -120,7 +123,7 @@ fun GlassCard(
     val layer = rememberLayerBackdrop()
     val combined = rememberCombinedBackdrop(below, layer)
     Box(modifier) {
-        Box(Modifier.matchParentSize().layerBackdrop(layer).glass(shape, wash, blur, styleOverride = styleOverride, luminance = luminance, scaleByStyle = scaleByStyle, tintWash = tintWash))
+        Box(Modifier.matchParentSize().layerBackdrop(layer).glass(shape, wash, blur, lensHeight, lensAmount, styleOverride = styleOverride, luminance = luminance, scaleByStyle = scaleByStyle, tintWash = tintWash))
         CompositionLocalProvider(LocalBackdrop provides combined) { Column(content = content) }
     }
 }
@@ -197,6 +200,8 @@ fun Modifier.pressable(
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     val jelly = rememberJellyPress(source, pressedScale)
+    val dispatch = rememberDelayedAction()
+    val latestClick by rememberUpdatedState(onClick)
     val haptics = LocalHaptics.current
     val rim = if (pressedRim != null) Modifier.drawWithContent {
         drawContent()
@@ -219,7 +224,7 @@ fun Modifier.pressable(
         indication = null,
         enabled = enabled,
         role = role,
-        onClick = { if (feel != null) haptics?.play(feel); onClick() },
+        onClick = { if (feel != null) haptics?.play(feel); dispatch(latestClick) },
         onLongClick = onLongClick?.let { l -> { haptics?.play(Feel.Bloom); jelly.rest(); l() } },
     )
 }

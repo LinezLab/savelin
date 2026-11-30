@@ -31,9 +31,8 @@ import androidx.compose.ui.unit.dp
 import com.pinfold.app.ui.components.AppIcons
 import com.pinfold.app.ui.components.iosHorizontalScroll
 import com.pinfold.app.ui.components.GlassDropdown
-import com.pinfold.app.ui.glass.GlassChip
-import com.pinfold.app.ui.glass.GlassCircle
 import com.pinfold.app.ui.glass.GlassSettings
+import com.pinfold.app.ui.glass.InteractionSettings
 import com.pinfold.app.ui.glass.GlassStyle
 import com.pinfold.app.ui.glass.MotionSettings
 import com.pinfold.app.ui.glass.MotionStyle
@@ -58,32 +57,6 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
     val motionOptions = MotionStyle.Presets.map { it.label }.let { if (it.contains(motionName)) it else it + motionName }
 
     SettingsScaffold("Liquid glass & motion", onBack = viewModel::closeSettingsPage) {
-        ComponentsSection(viewModel)
-        SettingsSection("FILTERS") {
-            SettingsCard {
-                SettingsRow(AppIcons.Filter, Candy.Mint, "Remember filters", "Keep Important and Due on restart", trailing = {
-                    GlassSwitch(settings.rememberFilters) { viewModel.setSetting("rememberFilters", it) }
-                })
-            }
-        }
-        SettingsCard {
-            Row(Modifier.fillMaxWidth().iosHorizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassChip(onClick = {}, height = 40.dp) { Text("Press me", color = clear.onGlass) }
-                GlassCircle(onClick = {}, size = 40.dp, label = "Preview", ink = clear.onGlass) {
-                    AppIcons.Icon(AppIcons.Normal, null, tint = clear.onGlass)
-                }
-                GlassChip(onClick = {}, height = 40.dp) { Text("Outlined chip", color = clear.onGlass) }
-            }
-            Text(
-                "These buttons move the way you set them below. Press and hold them.",
-                style = MaterialTheme.typography.bodySmall,
-                color = clear.onGlassSoft,
-            )
-            SettingsRow(icon = AppIcons.Haptics, tileColor = Candy.Mint, title = "Touch and hold effects", trailing = {
-                GlassSwitch(checked = settings.touchHoldEffect, onChange = { viewModel.setSetting("touchHoldEffect", it) })
-            })
-        }
-
         SettingsSection("GLASS MATERIAL") {
             SettingsCard {
                 GlassDropdown(
@@ -107,7 +80,7 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
                 if (glassFine) {
                     FineSlider("Intensity", style.tint, 0f..3f) { GlassSettings.update(context, style.copy(tint = it)) }
                     FineSlider("Blur", style.blur, 0f..4f) { GlassSettings.update(context, style.copy(blur = it)) }
-                    FineSlider("Refraction", style.refractionAmount, 0f..3f) { GlassSettings.update(context, style.copy(refractionAmount = it)) }
+                    FineSlider("Refraction", style.refractionAmount, 0f..3f) { GlassSettings.update(context, style.copy(refractionHeight = it, refractionAmount = it)) }
                     FineSlider("Saturation", style.saturation, 0f..3f) { GlassSettings.update(context, style.copy(saturation = it)) }
                     FineSlider("Rim light", style.highlight, 0f..2f) { GlassSettings.update(context, style.copy(highlight = it)) }
                 }
@@ -145,6 +118,39 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
                     FineSlider("Wobble", motion.wobble, 0f..3f) { MotionSettings.update(context, motion.copy(wobble = it)) }
                     FineSlider("Stretch", motion.stretch, 0f..2f) { MotionSettings.update(context, motion.copy(stretch = it)) }
                     FineSlider("Bloom", motion.bloom, 0f..2f) { MotionSettings.update(context, motion.copy(bloom = it)) }
+                }
+                SettingsRow(icon = AppIcons.Haptics, tileColor = Candy.Mint, title = "Touch and hold effects", trailing = {
+                    GlassSwitch(checked = settings.touchHoldEffect, onChange = { viewModel.setSetting("touchHoldEffect", it) })
+                })
+            }
+        }
+
+        SettingsSection("ACTION DELAY") {
+            SettingsCard {
+                SettingsRow(
+                    icon = AppIcons.Haptics,
+                    tileColor = Candy.Mint,
+                    title = "Show effect before action",
+                    subtitle = "Wait a beat so the press is visible",
+                    trailing = {
+                        GlassSwitch(checked = InteractionSettings.enabled, onChange = { InteractionSettings.setEnabled(context, it) })
+                    },
+                )
+                if (InteractionSettings.enabled) {
+                    GlassDropdown(
+                        label = "Delay preset",
+                        options = InteractionSettings.Preset.entries.map { it.label },
+                        selected = InteractionSettings.preset.label,
+                        onSelect = { name ->
+                            InteractionSettings.Preset.entries.firstOrNull { it.label == name }?.let { InteractionSettings.setPreset(context, it) }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        "${InteractionSettings.preset.micros} µs before the action runs",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = clear.onGlassSoft,
+                    )
                 }
             }
         }

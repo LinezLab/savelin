@@ -56,6 +56,27 @@ import androidx.compose.ui.util.fastCoerceIn
 /** The ink drawn on a glass control: white on a candy tint, else the theme's ink. */
 val LocalGlassInk = androidx.compose.runtime.compositionLocalOf { Color.Unspecified }
 
+@Composable
+internal fun rememberDelayedAction(): (() -> Unit) -> Unit {
+    val scope = rememberCoroutineScope()
+    val pending = remember { booleanArrayOf(false) }
+    return remember(scope) {
+        { action ->
+            val millis = InteractionSettings.delayMillis
+            if (millis <= 0L) {
+                action()
+            } else if (!pending[0]) {
+                pending[0] = true
+                scope.launch {
+                    delay(millis)
+                    pending[0] = false
+                    action()
+                }
+            }
+        }
+    }
+}
+
 /**
  * The pressable glass both buttons share: refracts [LocalBackdrop], swells, leans, blooms and jiggles,
  * ticks once. A long-press only arms [onLongClick]; it runs when the finger lifts.
@@ -88,6 +109,8 @@ private fun Modifier.glassControl(
     val around = rememberSurroundLuminance()
     aroundOut?.invoke(around)
     val scope = rememberCoroutineScope()
+    val dispatch = rememberDelayedAction()
+    val latestClick by rememberUpdatedState(onClick)
     val haptics = LocalHaptics.current
     val currentHaptics by rememberUpdatedState(haptics)
     val hasLongClick by rememberUpdatedState(onLongClick != null)
@@ -126,7 +149,7 @@ private fun Modifier.glassControl(
                 interactionSource = source,
                 indication = null,
                 role = Role.Button,
-                onClick = { if (tap != null && highlight.expandProgress < 0.5f) haptics?.play(tap); onClick() },
+                onClick = { if (tap != null && highlight.expandProgress < 0.5f) haptics?.play(tap); dispatch(latestClick) },
                 onLongClick = if (onLongClick != null) ({ armed[0] = true; haptics?.play(Feel.Bloom) }) else null,
             )
             .then(highlight.modifier)
@@ -182,7 +205,7 @@ private fun Modifier.glassControl(
             interactionSource = source,
             indication = null,
             role = Role.Button,
-            onClick = { if (tap != null && highlight.expandProgress < 0.5f) haptics?.play(tap); onClick() },
+            onClick = { if (tap != null && highlight.expandProgress < 0.5f) haptics?.play(tap); dispatch(latestClick) },
             onLongClick = if (onLongClick != null) ({ armed[0] = true; haptics?.play(Feel.Bloom) }) else null,
         )
         .then(highlight.modifier)

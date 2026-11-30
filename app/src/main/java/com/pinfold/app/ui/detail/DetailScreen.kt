@@ -53,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -124,7 +125,6 @@ internal val DESCRIPTION_INNER_PADDING: Dp = 16.dp
 internal val DESCRIPTION_DISSOLVE_EDGE_DP: Dp = 28.dp
 internal val BOTTOM_BUTTON_VERTICAL_MARGIN: Dp = 4.dp
 internal val OPEN_TEXT_COLOR: Color = Color.White
-internal val OPEN_TEXT_BLEND_MODE: BlendMode = BlendMode.Overlay
 internal val OPEN_TEXT_FONT_SIZE: TextUnit = 30.sp
 internal val OPEN_TEXT_LINE_HEIGHT: TextUnit = 34.sp
 internal val OPEN_TEXT_FONT_WEIGHT: FontWeight = FontWeight.SemiBold
@@ -405,11 +405,6 @@ fun DetailScreen(
                 onClick = onBack,
             )
             OverlayOpenText(
-                reduceMotion = reduceMotion,
-                shimmerEnabled = settings.shimmerEnabled,
-                shimmerColor = settings.shimmerColor,
-                shimmerCustomColor = settings.shimmerCustomColor,
-                shimmerSpeed = settings.shimmerSpeed,
                 onClick = {
                     DiagnosticsLog.uiAction("Detail", "Open link")
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(bookmark.url)))
@@ -591,11 +586,6 @@ private fun StickySonilLogo() {
 
 @Composable
 private fun OverlayOpenText(
-    reduceMotion: Boolean,
-    shimmerEnabled: Boolean,
-    shimmerColor: String,
-    shimmerCustomColor: Long,
-    shimmerSpeed: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -608,33 +598,25 @@ private fun OverlayOpenText(
         letterSpacing = OPEN_TEXT_LETTER_SPACING,
     )
     val textLayout = remember(measurer, style) { measurer.measure("Open", style = style, maxLines = 1) }
-    val density = LocalDensity.current
-    val textWidth = with(density) { textLayout.size.width.toDp() }
-    val textHeight = with(density) { textLayout.size.height.toDp() }
-    val shimmerBrush = rememberTextShimmerBrush(
-        OPEN_TEXT_COLOR,
-        textLayout.size.width.toFloat(),
-        reduceMotion,
-        enabled = shimmerEnabled,
-        color = shimmerColor,
-        customArgb = shimmerCustomColor,
-        speed = shimmerSpeed,
-    )
+    val buttonWidth = with(LocalDensity.current) {
+        maxOf(textLayout.size.width.toDp() + 24.dp, DETAIL_GLYPH_BUTTON_SIZE + 32.dp)
+    }
     GlassPill(
         onClick = onClick,
         onLongClick = onLongClick,
         height = DETAIL_GLYPH_BUTTON_SIZE,
-        horizontalPadding = 12.dp,
+        horizontalPadding = 8.dp,
         label = "Open link, long press to copy",
     ) {
-        Canvas(
-            Modifier.size(textWidth, textHeight)
-                .graphicsLayer {
-                    compositingStrategy = CompositingStrategy.Offscreen
-                    blendMode = OPEN_TEXT_BLEND_MODE
-                },
-        ) {
-            drawText(textLayout, brush = shimmerBrush)
+        Canvas(Modifier.size(buttonWidth, DETAIL_GLYPH_BUTTON_SIZE)) {
+            drawText(
+                textLayout,
+                topLeft = Offset(
+                    (size.width - textLayout.size.width) / 2f,
+                    (size.height - textLayout.size.height) / 2f,
+                ),
+                color = clear.onGlass,
+            )
         }
     }
 }
