@@ -11,11 +11,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,7 +37,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
@@ -55,9 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -68,7 +63,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -97,12 +91,9 @@ import com.pinfold.app.ui.components.GlassMenuItem
 import com.pinfold.app.ui.components.GlassMenuOverlay
 import com.pinfold.app.ui.components.ReminderPickerDialog
 import com.pinfold.app.ui.components.shareText
-import com.pinfold.app.ui.glass.Feel
-import com.pinfold.app.ui.glass.toastGlass
-import androidx.compose.animation.core.animateFloatAsState
-import com.pinfold.app.ui.glass.IosMotion
+import com.pinfold.app.ui.glass.GlassCircle
+import com.pinfold.app.ui.glass.GlassPill
 import com.pinfold.app.ui.glass.GlassTextField
-import com.pinfold.app.ui.glass.LocalHaptics
 import com.pinfold.app.ui.glass.SavelinGlassDialog
 import com.pinfold.app.ui.glass.theme.ClearType
 import com.pinfold.app.ui.glass.theme.clear
@@ -399,7 +390,7 @@ fun DetailScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            BareGlyph(
+            DetailGlassButton(
                 icon = AppIcons.Back,
                 label = "Back",
                 onClick = onBack,
@@ -420,7 +411,7 @@ fun DetailScreen(
                     copyToast = true
                 },
             )
-            BareGlyph(
+            DetailGlassButton(
                 icon = AppIcons.More,
                 label = "More options",
                 onClick = { menuOpen = true },
@@ -556,7 +547,7 @@ private fun DetailTitleRow(
                 ),
             )
             Spacer(Modifier.width(12.dp))
-            BareGlyph(
+            DetailGlassButton(
                 icon = AppIcons.Share,
                 label = "Share",
                 onClick = onShare,
@@ -588,7 +579,6 @@ private fun StickySonilLogo() {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun OverlayOpenText(
     reduceMotion: Boolean,
@@ -620,25 +610,12 @@ private fun OverlayOpenText(
         customArgb = shimmerCustomColor,
         speed = shimmerSpeed,
     )
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(if (pressed) 0.9f else 1f, IosMotion.Press, label = "openTextPress")
-    val haptics = LocalHaptics.current
-    Box(
-        Modifier
-            .widthIn(min = DETAIL_GLYPH_BUTTON_SIZE)
-            .heightIn(min = DETAIL_GLYPH_BUTTON_SIZE)
-            .toastGlass()
-            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
-            .combinedClickable(
-                interactionSource = source,
-                indication = null,
-                role = Role.Button,
-                onClick = { haptics?.play(Feel.Tap); onClick() },
-                onLongClick = { haptics?.play(Feel.Bloom); onLongClick() },
-            )
-            .semantics { contentDescription = "Open link, long press to copy" },
-        contentAlignment = Alignment.Center,
+    GlassPill(
+        onClick = onClick,
+        onLongClick = onLongClick,
+        height = DETAIL_GLYPH_BUTTON_SIZE,
+        horizontalPadding = 12.dp,
+        label = "Open link, long press to copy",
     ) {
         Canvas(
             Modifier.size(textWidth, textHeight)
@@ -747,44 +724,19 @@ private fun ColumnScope.DetailMetadataBody(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BareGlyph(
+private fun DetailGlassButton(
     icon: Int,
     label: String,
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-    size: Dp = DETAIL_GLYPH_BUTTON_SIZE,
-    iconSize: Dp = DETAIL_GLYPH_ICON_SIZE,
 ) {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(if (pressed) 0.9f else 1f, IosMotion.Press, label = "detailGlyphPress")
-    val haptics = LocalHaptics.current
-    val dark = clear.dark
-    Box(
-        Modifier.size(size)
-            .toastGlass()
-            .drawBehind {
-                drawRoundRect(
-                    color = Color.White.copy(alpha = if (pressed) {
-                        if (dark) 0.20f else 0.34f
-                    } else if (dark) 0.08f else 0.14f),
-                    cornerRadius = CornerRadius(minOf(this.size.width, this.size.height) / 2),
-                )
-            }
-            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
-            .combinedClickable(
-                interactionSource = source,
-                indication = null,
-                role = Role.Button,
-                onClick = { haptics?.play(Feel.Tap); onClick() },
-                onLongClick = onLongClick?.let { l -> { haptics?.play(Feel.Bloom); l() } },
-            )
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
+    GlassCircle(
+        onClick = onClick,
+        size = DETAIL_GLYPH_BUTTON_SIZE,
+        label = label,
+        ink = Color.White,
     ) {
-        AppIcons.Icon(icon, null, tint = Color.White, size = iconSize)
+        AppIcons.Icon(icon, null, tint = Color.White, size = DETAIL_GLYPH_ICON_SIZE)
     }
 }
 
