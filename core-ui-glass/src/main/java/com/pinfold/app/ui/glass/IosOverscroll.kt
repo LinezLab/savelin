@@ -7,17 +7,16 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.OverscrollFactory
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
-import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.unit.Velocity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -63,17 +62,13 @@ internal class IosOverscrollEffect(
     private val settleAnim = Animatable(0f)
     private var settleJob: Job? = null
 
+    val shownOffset: MutableFloatState = shown
+    val axisIsHorizontal: Boolean get() = axis == 2
+
     private val drawNode = object : Modifier.Node(), DrawModifierNode {
         override fun ContentDrawScope.draw() {
             viewportPx = if (axis == 2) size.width else size.height
-            val offset = shown.floatValue
-            if (offset == 0f) {
-                drawContent()
-            } else if (axis == 2) {
-                translate(left = offset) { this@draw.drawContent() }
-            } else {
-                translate(top = offset) { this@draw.drawContent() }
-            }
+            drawContent()
         }
 
         override fun onDetach() {
@@ -91,7 +86,6 @@ internal class IosOverscrollEffect(
     private fun updateShown() {
         val limit = viewportPx * config.maxFraction
         shown.floatValue = rubberBand(rawPx, limit, config.strength)
-        if (drawNode.isAttached) drawNode.invalidateDraw()
     }
 
     private fun mainComponent(value: Offset): Float = if (axis == 2) value.x else value.y

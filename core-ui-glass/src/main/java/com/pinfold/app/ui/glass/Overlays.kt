@@ -38,7 +38,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -165,7 +164,7 @@ fun GlassDialog(
                         )
                         Spacer(Modifier.height(10.dp))
                     }
-                    Column(Modifier.revealRow(contentReveal).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { content() }
+                    Column(Modifier.revealRow(contentReveal).heightIn(max = 420.dp).glassVerticalScroll(rememberScrollState())) { content() }
                     if (confirm != null || dismiss != null) {
                         Spacer(Modifier.height(20.dp))
                         Row(
@@ -452,7 +451,7 @@ private fun GlassMenuLayoutContent(
                             alpha = (p * 1.6f).coerceIn(0f, 1f)
                         },
                 ) {
-                    Column(Modifier.revealRow(rememberMenuRow(0)).heightIn(max = maxHeight).verticalScroll(rememberScrollState()), content = content)
+                    Column(Modifier.revealRow(rememberMenuRow(0)).heightIn(max = maxHeight).glassVerticalScroll(rememberScrollState()), content = content)
                 }
             },
             modifier = Modifier.fillMaxSize(),

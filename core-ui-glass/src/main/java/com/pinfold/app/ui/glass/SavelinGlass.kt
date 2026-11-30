@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -294,7 +293,7 @@ fun SavelinGlassDialog(
                 }
                 Column(
                     Modifier.revealRow(contentReveal).heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState(), overscrollEffect = null),
+                        .glassVerticalScroll(rememberScrollState(), allowBounce = false),
                 ) { content() }
                 if (confirm != null || dismiss != null) {
                     Row(

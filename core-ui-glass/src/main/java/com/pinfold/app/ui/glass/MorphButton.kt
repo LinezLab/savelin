@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -346,7 +345,7 @@ private fun RectMorphSurface(
                                 .onSizeChanged { full = it.height }
                                 .graphicsLayer { alpha = ((tall.value - 0.25f) / 0.5f).coerceIn(0f, 1f) },
                         ) {
-                            Column(Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState())) {
+                            Column(Modifier.heightIn(max = maxHeight).glassVerticalScroll(rememberScrollState())) {
                                 Spacer(Modifier.height(6.dp))
                                 body(shut) { action -> if (chosenAction == null) { chosenAction = action; onDismiss() } }
                                 Spacer(Modifier.height(6.dp))

@@ -64,6 +64,7 @@ import com.pinfold.app.ui.components.GlassMenuOverlay
 import com.pinfold.app.ui.components.ReminderPickerDialog
 import com.pinfold.app.ui.components.rememberIosFlingBehavior
 import com.pinfold.app.ui.components.rememberIosOverscrollEffect
+import com.pinfold.app.ui.glass.glassOverscrollLayer
 import com.pinfold.app.ui.components.shareText
 import com.pinfold.app.ui.glass.GlassChip
 import com.pinfold.app.ui.glass.GlassCircle
@@ -148,10 +149,11 @@ fun HomeScreen(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
+        val gridOverscroll = rememberIosOverscrollEffect()
         LazyVerticalStaggeredGrid(
             state = gridState,
             columns = StaggeredGridCells.Fixed(settings.cardColumns.coerceIn(1, 4)),
-            modifier = Modifier.fillMaxSize().weight(1f),
+            modifier = Modifier.fillMaxSize().weight(1f).glassOverscrollLayer(gridOverscroll),
             contentPadding = PaddingValues(
                 start = 4.dp,
                 top = 0.dp,
@@ -161,7 +163,7 @@ fun HomeScreen(
             verticalItemSpacing = spacing,
             horizontalArrangement = Arrangement.spacedBy(spacing),
             flingBehavior = rememberIosFlingBehavior(reduceMotion = settings.reduceMotion),
-            overscrollEffect = rememberIosOverscrollEffect(),
+            overscrollEffect = gridOverscroll,
         ) {
             item(span = StaggeredGridItemSpan.FullLine) {
                 Text(

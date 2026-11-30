@@ -10,15 +10,14 @@ import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollScope
-import androidx.compose.foundation.gestures.ScrollableDefaults
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberOverscrollEffect
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.pinfold.app.ui.glass.ComponentGlass
 import com.pinfold.app.ui.glass.MotionSettings
+import com.pinfold.app.ui.glass.glassHorizontalScroll
+import com.pinfold.app.ui.glass.glassVerticalScroll
+import com.pinfold.app.ui.glass.rememberGlassFlingBehavior
+import com.pinfold.app.ui.glass.rememberGlassOverscrollEffect
 import kotlin.math.abs
 
 internal const val SCROLL_BOUNCE_STIFFNESS = 300f
@@ -86,39 +85,21 @@ internal class IosMomentumFlingBehavior : FlingBehavior {
 @Composable
 internal fun rememberIosFlingBehavior(
     reduceMotion: Boolean = MotionSettings.reduceMotion,
-    iosMomentum: Boolean = ComponentGlass.resolveScrollConfig().iosMomentum,
-): FlingBehavior {
-    val plainFling = ScrollableDefaults.flingBehavior()
-    return remember(reduceMotion, iosMomentum) {
-        when {
-            reduceMotion -> plainFling
-            iosMomentum -> IosMomentumFlingBehavior()
-            else -> IosSpringFlingBehavior(reduceMotion)
-        }
-    }
-}
+): FlingBehavior = rememberGlassFlingBehavior(reduceMotion)
 
 @Composable
-internal fun rememberIosOverscrollEffect(): OverscrollEffect? = rememberOverscrollEffect()
+internal fun rememberIosOverscrollEffect(): OverscrollEffect? = rememberGlassOverscrollEffect()
 
 @Composable
 internal fun Modifier.iosVerticalScroll(
     state: ScrollState,
     reduceMotion: Boolean = MotionSettings.reduceMotion,
     allowBounce: Boolean = true,
-): Modifier = verticalScroll(
-    state = state,
-    overscrollEffect = if (allowBounce) rememberIosOverscrollEffect() else null,
-    flingBehavior = rememberIosFlingBehavior(reduceMotion),
-)
+): Modifier = glassVerticalScroll(state, reduceMotion, allowBounce)
 
 @Composable
 internal fun Modifier.iosHorizontalScroll(
     state: ScrollState,
     reduceMotion: Boolean = MotionSettings.reduceMotion,
     allowBounce: Boolean = ComponentGlass.resolveScrollConfig().bounceHorizontal,
-): Modifier = horizontalScroll(
-    state = state,
-    overscrollEffect = if (allowBounce) rememberIosOverscrollEffect() else null,
-    flingBehavior = rememberIosFlingBehavior(reduceMotion),
-)
+): Modifier = glassHorizontalScroll(state, reduceMotion, allowBounce)

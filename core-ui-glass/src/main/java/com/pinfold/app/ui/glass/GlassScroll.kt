@@ -1,0 +1,107 @@
+package com.pinfold.app.ui.glass
+
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.FloatExponentialDecaySpec
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.OverscrollEffect
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberOverscrollEffect
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.abs
+
+private const val GLASS_FLING_FRICTION = 0.48f
+private const val GLASS_FLING_MAX_VELOCITY = 12_000f
+private const val GLASS_BOUND_EPSILON = 0.5f
+
+private class GlassDecayFlingBehavior : FlingBehavior {
+    override suspend fun androidx.compose.foundation.gestures.ScrollScope.performFling(initialVelocity: Float): Float {
+        if (initialVelocity == 0f) return 0f
+        var applied = 0f
+        var leftover = initialVelocity
+        AnimationState(
+            initialValue = 0f,
+            initialVelocity = initialVelocity.coerceIn(-GLASS_FLING_MAX_VELOCITY, GLASS_FLING_MAX_VELOCITY),
+        ).animateDecay(FloatExponentialDecaySpec(GLASS_FLING_FRICTION)) {
+            val delta = value - applied
+            if (delta != 0f) {
+                val consumed = scrollBy(delta)
+                applied += consumed
+                leftover = velocity
+                if (abs(delta - consumed) > GLASS_BOUND_EPSILON) cancelAnimation()
+            } else {
+                leftover = velocity
+            }
+        }
+        return leftover
+    }
+}
+
+@Composable
+fun rememberGlassFlingBehavior(reduceMotion: Boolean = MotionSettings.reduceMotion): FlingBehavior {
+    val plain = ScrollableDefaults.flingBehavior()
+    return remember(reduceMotion) { if (reduceMotion) plain else GlassDecayFlingBehavior() }
+}
+
+@Composable
+fun rememberGlassOverscrollEffect(): OverscrollEffect? {
+    val factory = LocalOverscrollFactory.current
+    return if (factory is IosOverscrollFactory) {
+        remember(factory) { factory.createOverscrollEffect() }
+    } else {
+        rememberOverscrollEffect()
+    }
+}
+
+@Composable
+fun Modifier.glassOverscrollLayer(effect: OverscrollEffect?): Modifier {
+    val offset = (effect as? IosOverscrollEffect)?.shownOffset
+        ?: return this
+    return this.graphicsLayer {
+        translationX = if (effect.isHorizontal()) offset.floatValue else 0f
+        translationY = if (effect.isHorizontal()) 0f else offset.floatValue
+    }
+}
+
+private fun OverscrollEffect.isHorizontal(): Boolean = this is IosOverscrollEffect && axisIsHorizontal
+
+@Composable
+fun Modifier.glassVerticalScroll(
+    state: ScrollState,
+    reduceMotion: Boolean = MotionSettings.reduceMotion,
+    allowBounce: Boolean = true,
+): Modifier {
+    val effect = rememberGlassOverscrollEffect()
+    val fling = rememberGlassFlingBehavior(reduceMotion)
+    return this
+        .glassOverscrollLayer(if (allowBounce) effect else null)
+        .verticalScroll(
+            state = state,
+            overscrollEffect = if (allowBounce) effect else null,
+            flingBehavior = fling,
+        )
+}
+
+@Composable
+fun Modifier.glassHorizontalScroll(
+    state: ScrollState,
+    reduceMotion: Boolean = MotionSettings.reduceMotion,
+    allowBounce: Boolean = ComponentGlass.resolveScrollConfig().bounceHorizontal,
+): Modifier {
+    val effect = rememberGlassOverscrollEffect()
+    val fling = rememberGlassFlingBehavior(reduceMotion)
+    return this
+        .glassOverscrollLayer(if (allowBounce) effect else null)
+        .horizontalScroll(
+            state = state,
+            overscrollEffect = if (allowBounce) effect else null,
+            flingBehavior = fling,
+        )
+}

@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -483,7 +482,7 @@ internal fun LiquidMorphSurface(
                         .onSizeChanged { full = it.height }
                         .graphicsLayer { alpha = ((p.value - 0.55f) / 0.35f).coerceIn(0f, 1f) },
                 ) {
-                    Column(Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState())) {
+                    Column(Modifier.heightIn(max = maxHeight).glassVerticalScroll(rememberScrollState())) {
                         Spacer(Modifier.height(6.dp))
                         body(shut) { action -> if (chosenAction == null) { chosenAction = action; onDismiss() } }
                         Spacer(Modifier.height(6.dp))
