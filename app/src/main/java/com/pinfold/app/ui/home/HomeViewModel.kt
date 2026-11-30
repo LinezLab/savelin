@@ -52,12 +52,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     val gridState = LazyStaggeredGridState()
     val foldersListState = LazyListState()
 
-    fun goToTop() {
-        viewModelScope.launch {
-            gridState.animateScrollToItem(0)
-            foldersListState.animateScrollToItem(0)
-        }
-    }
+    
     private val db = PinfoldDatabase.get(application)
     private val repository = BookmarkRepository(db.bookmarkDao(), db.tagDao())
     private val settingsRepository = SettingsRepository(application)

@@ -119,6 +119,12 @@ fun App(
     var splashItem by remember { mutableStateOf<BookmarkWithTags?>(null) }
     var lastBulkRefresh by remember { mutableStateOf(0L) }
     val chromeScope = rememberCoroutineScope()
+    fun goToTop() {
+        chromeScope.launch {
+            viewModel.gridState.animateScrollToItem(0)
+            viewModel.foldersListState.animateScrollToItem(0)
+        }
+    }
     val settingsPage by viewModel.settingsPage.collectAsState()
     val showBackToTop by remember {
         derivedStateOf {
@@ -494,7 +500,7 @@ fun App(
                     onImportant = onToggleImportantFilter,
                     onDue = onToggleReminderFilter,
                     onFolders = viewModel::toggleFolderFilter,
-                    onGoToTop = viewModel::goToTop,
+                    onGoToTop = { goToTop() },
                     modifier = Modifier.align(Alignment.BottomEnd),
                     selectionActive = selectedIds.isNotEmpty(),
                     selectedCount = selectedIds.size,
