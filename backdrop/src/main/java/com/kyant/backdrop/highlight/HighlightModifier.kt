@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -149,7 +150,7 @@ internal class HighlightNode(
                     try {
                         translate(1f, 1f) {
                             clipOutline(outline, clipPath) {
-                                drawOutline(outline, paint)
+                                drawIntoCanvas { it.drawOutline(outline, paint) }
                             }
                         }
                     } catch (t: Throwable) {

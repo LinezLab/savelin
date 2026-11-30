@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -124,9 +125,9 @@ internal class InnerShadowNode(
             shadowLayer.record {
                 try {
                     clipOutline(outline, clipPath) {
-                        drawOutline(outline, paint)
+                        drawIntoCanvas { it.drawOutline(outline, paint) }
                         translate(offsetX, offsetY) {
-                            drawOutline(outline, ShadowMaskPaint)
+                            drawIntoCanvas { it.drawOutline(outline, ShadowMaskPaint) }
                         }
                     }
                 } catch (t: Throwable) {
