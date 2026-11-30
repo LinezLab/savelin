@@ -1,6 +1,5 @@
 package com.pinfold.app.ui.glass
 
-import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.FloatExponentialDecaySpec
 import androidx.compose.animation.core.animateDecay
 import androidx.compose.foundation.LocalOverscrollFactory
@@ -26,16 +25,19 @@ private class GlassDecayFlingBehavior : FlingBehavior {
         if (initialVelocity == 0f) return 0f
         var applied = 0f
         var leftover = initialVelocity
-        AnimationState(
+        animateDecay(
             initialValue = 0f,
             initialVelocity = initialVelocity.coerceIn(-GLASS_FLING_MAX_VELOCITY, GLASS_FLING_MAX_VELOCITY),
-        ).animateDecay(FloatExponentialDecaySpec(GLASS_FLING_FRICTION)) {
+            animationSpec = FloatExponentialDecaySpec(GLASS_FLING_FRICTION),
+        ) { value, velocity ->
             val delta = value - applied
             if (delta != 0f) {
                 val consumed = scrollBy(delta)
                 applied += consumed
                 leftover = velocity
-                if (abs(delta - consumed) > GLASS_BOUND_EPSILON) cancelAnimation()
+                if (abs(delta - consumed) > GLASS_BOUND_EPSILON) {
+                    return@animateDecay
+                }
             } else {
                 leftover = velocity
             }
