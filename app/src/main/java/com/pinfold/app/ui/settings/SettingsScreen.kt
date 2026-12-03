@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.pinfold.app.diagnostics.CrashReporter
 import com.pinfold.app.reminders.repeatMinutesFromSetting
 import com.pinfold.app.ui.components.AppIcons
+import com.pinfold.app.ui.components.stableTopInsets
 import com.pinfold.app.ui.detail.rememberTextShimmerBrush
 import com.pinfold.app.ui.glass.Capsule
 import com.pinfold.app.ui.glass.GlassSlider
@@ -67,7 +68,7 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
     SettingsScaffold(
         "Settings",
         onBack = { viewModel.selectTab(HomeTab.HOME) },
-        topInsets = if (settings.immersiveMode) WindowInsets(0) else WindowInsets.statusBars.union(WindowInsets.displayCutout),
+        topInsets = stableTopInsets(settings.immersiveMode),
     ) {
         SettingsSection("LOOK AND FEEL") {
             SettingsCard {

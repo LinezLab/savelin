@@ -70,10 +70,12 @@ import com.pinfold.app.ui.components.CrashReportNotice
 import com.pinfold.app.ui.components.FilterRail
 import com.pinfold.app.ui.components.FloatingPillNav
 import com.pinfold.app.ui.components.shareText
+import com.pinfold.app.ui.components.stableTopInsets
 import com.pinfold.app.ui.background.effectiveBackgroundFps
 import com.pinfold.app.ui.background.rememberAppInForeground
 import com.pinfold.app.ui.background.rememberPowerSaveMode
 import com.pinfold.app.ui.glass.theme.clear
+import com.pinfold.app.ui.glass.theme.Candy
 import com.pinfold.app.ui.home.HomeTab
 import com.pinfold.app.ui.home.HomeViewModel
 import com.pinfold.app.ui.home.HomeScreen
@@ -86,6 +88,7 @@ import kotlinx.coroutines.launch
 
 internal val HOME_BACKGROUND_LIGHT: Color = Color.White
 internal val HOME_BACKGROUND_DARK: Color = Color.Black
+private val CLIPBOARD_URL = Regex("https?://\\S+")
 
 @Composable
 private fun OverscrollProvider(
@@ -295,7 +298,18 @@ fun App(
         }
     }
     LaunchedEffect(showAdd) {
-        if (showAdd) draftPrivate = appearance.saveLinksPrivateByDefault
+        if (showAdd) {
+            draftPrivate = appearance.saveLinksPrivateByDefault
+            if (draft.isBlank()) {
+                val clip = runCatching {
+                    context.getSystemService(Context.CLIPBOARD_SERVICE)
+                        ?.let { it as? ClipboardManager }
+                        ?.primaryClip?.takeIf { it.itemCount > 0 }
+                }.getOrNull()
+                val text = clip?.getItemAt(0)?.coerceToText(context)?.toString()
+                CLIPBOARD_URL.find(text.orEmpty())?.value?.let { draft = it }
+            }
+        }
     }
     LaunchedEffect(openBookmark?.second, items) {
         val request = openBookmark ?: return@LaunchedEffect
@@ -319,6 +333,7 @@ fun App(
                     selectedIds.isNotEmpty() -> selectedIds = emptySet()
                     detail != null -> detail = null
                     searchActive -> viewModel.setSearchActive(false)
+                    settingsPage == "VAULT" -> viewModel.selectTab(HomeTab.HOME)
                     settingsPage != "HOME" -> viewModel.closeSettingsPage()
                     tab == HomeTab.SETTINGS -> viewModel.selectTab(HomeTab.HOME)
                 }
@@ -326,7 +341,7 @@ fun App(
             Box(Modifier.fillMaxSize()) {
                 Box(
                     Modifier.fillMaxSize().windowInsetsPadding(
-                        if (appearance.immersiveMode) WindowInsets(0) else WindowInsets.statusBars.union(WindowInsets.displayCutout),
+                        stableTopInsets(appearance.immersiveMode),
                     ),
                 ) {
                     if (tab == HomeTab.SETTINGS) {
@@ -392,11 +407,23 @@ fun App(
                             placeholder = "Paste a link or shared text",
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            GlassPill(onClick = { draftPrivate = false }, height = 40.dp) {
-                                Text("Public", color = if (!draftPrivate) clear.ink else clear.onGlassSoft)
+                            GlassPill(
+                                onClick = { draftPrivate = false },
+                                height = 40.dp,
+                                tint = if (!draftPrivate) Candy.Sky else Color.Unspecified,
+                                ink = if (!draftPrivate) Color.White else Color.Unspecified,
+                            ) {
+                                if (!draftPrivate) AppIcons.Icon(AppIcons.Normal, null, tint = Color.White, size = 10.dp)
+                                Text("Public", color = if (!draftPrivate) Color.White else clear.ink)
                             }
-                            GlassPill(onClick = { draftPrivate = true }, height = 40.dp) {
-                                Text("Private", color = if (draftPrivate) clear.ink else clear.onGlassSoft)
+                            GlassPill(
+                                onClick = { draftPrivate = true },
+                                height = 40.dp,
+                                tint = if (draftPrivate) Candy.Grape else Color.Unspecified,
+                                ink = if (draftPrivate) Color.White else Color.Unspecified,
+                            ) {
+                                if (draftPrivate) AppIcons.Icon(AppIcons.Normal, null, tint = Color.White, size = 10.dp)
+                                Text("Private", color = if (draftPrivate) Color.White else clear.ink)
                             }
                         }
                     }

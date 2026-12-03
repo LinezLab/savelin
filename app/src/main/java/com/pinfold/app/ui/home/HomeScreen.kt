@@ -30,8 +30,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PullToRefreshBox
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -39,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
@@ -83,7 +87,7 @@ internal const val SONIL_LOGO_FONT_RES_NAME = "nikea"
 internal const val SONIL_LOGO_TEXT = "Sonil"
 private val SonilLogoFont = FontFamily(Font(R.font.nikea))
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
@@ -150,10 +154,27 @@ fun HomeScreen(
             )
         }
         val gridOverscroll = rememberIosOverscrollEffect()
+        val refreshScope = rememberCoroutineScope()
+        var refreshing by remember { mutableStateOf(false) }
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = {
+                if (!refreshing) {
+                    refreshing = true
+                    DiagnosticsLog.uiAction("Home", "Pull to refresh")
+                    refreshScope.launch {
+                        runCatching { viewModel.refreshMissingImages().join() }
+                        refreshing = false
+                    }
+                }
+            },
+            state = rememberPullToRefreshState(positionalThreshold = 96.dp),
+            modifier = Modifier.fillMaxSize().weight(1f),
+        ) {
         LazyVerticalStaggeredGrid(
             state = gridState,
             columns = StaggeredGridCells.Fixed(settings.cardColumns.coerceIn(1, 4)),
-            modifier = Modifier.fillMaxSize().weight(1f).glassOverscrollLayer(gridOverscroll),
+            modifier = Modifier.fillMaxSize().glassOverscrollLayer(gridOverscroll),
             contentPadding = PaddingValues(
                 start = 4.dp,
                 top = 0.dp,
@@ -213,6 +234,7 @@ fun HomeScreen(
                     hideBranding = settings.hidePosterBranding,
                 )
             }
+        }
         }
     }
         quickMenu?.let { chosen ->

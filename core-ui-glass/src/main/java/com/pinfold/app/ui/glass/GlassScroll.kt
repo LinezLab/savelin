@@ -20,27 +20,26 @@ private const val GLASS_FLING_FRICTION = 0.48f
 private const val GLASS_FLING_MAX_VELOCITY = 12_000f
 private const val GLASS_BOUND_EPSILON = 0.5f
 
+private class DecayAtBound : RuntimeException("scroll container reached its bound")
+
 private class GlassDecayFlingBehavior : FlingBehavior {
     override suspend fun androidx.compose.foundation.gestures.ScrollScope.performFling(initialVelocity: Float): Float {
-        if (initialVelocity == 0f) return 0f
+        if (abs(initialVelocity) <= 1f) return initialVelocity
         var applied = 0f
         var leftover = initialVelocity
-        animateDecay(
-            initialValue = 0f,
-            initialVelocity = initialVelocity.coerceIn(-GLASS_FLING_MAX_VELOCITY, GLASS_FLING_MAX_VELOCITY),
-            animationSpec = FloatExponentialDecaySpec(GLASS_FLING_FRICTION),
-        ) { value, velocity ->
-            val delta = value - applied
-            if (delta != 0f) {
+        try {
+            animateDecay(
+                initialValue = 0f,
+                initialVelocity = initialVelocity.coerceIn(-GLASS_FLING_MAX_VELOCITY, GLASS_FLING_MAX_VELOCITY),
+                animationSpec = FloatExponentialDecaySpec(GLASS_FLING_FRICTION),
+            ) { value, velocity ->
+                val delta = value - applied
                 val consumed = scrollBy(delta)
                 applied += consumed
                 leftover = velocity
-                if (abs(delta - consumed) > GLASS_BOUND_EPSILON) {
-                    return@animateDecay
-                }
-            } else {
-                leftover = velocity
+                if (abs(delta - consumed) > GLASS_BOUND_EPSILON) throw DecayAtBound()
             }
+        } catch (_: DecayAtBound) {
         }
         return leftover
     }

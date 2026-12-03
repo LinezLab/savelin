@@ -1,0 +1,31 @@
+package com.pinfold.app.ui.components
+
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+
+/**
+ * Top insets that keep their size while immersive mode hides the status bar: when the live
+ * insets report nothing, fall back to the system's status-bar height so buttons hold position.
+ */
+@Composable
+fun stableTopInsets(immersive: Boolean): WindowInsets {
+    val base = WindowInsets.statusBars.union(WindowInsets.displayCutout)
+    if (!immersive) return base
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val fallback = remember(context, density) {
+        val id = context.resources.getIdentifier("status_bar_height", "dimen", "android")
+        if (id > 0) {
+            context.resources.getDimensionPixelSize(id)
+        } else {
+            with(density) { 28.dp.toPx() }.toInt()
+        }
+    }
+    return base.union(WindowInsets(top = fallback))
+}

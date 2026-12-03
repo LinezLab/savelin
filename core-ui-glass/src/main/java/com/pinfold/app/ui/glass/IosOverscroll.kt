@@ -45,7 +45,7 @@ internal fun returnSpring(config: IosOverscrollConfig): SpringSpec<Float> = when
     "SOFT" -> spring(dampingRatio = 1f, stiffness = 150f)
     "BOUNCY" -> spring(dampingRatio = 0.6f, stiffness = 350f)
     "GLASS_SPRING" -> spring(
-        dampingRatio = MotionSettings.damping(0.8f).coerceIn(0.6f, 1f),
+        dampingRatio = MotionSettings.damping(0.8f).coerceIn(0.55f, 0.85f),
         stiffness = MotionSettings.stiffness(320f),
     )
     else -> spring(dampingRatio = 0.98f, stiffness = 250f)

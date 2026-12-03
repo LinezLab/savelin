@@ -166,10 +166,10 @@ fun GlassDialog(
                     }
                     Column(
                         Modifier.revealRow(contentReveal).heightIn(max = 420.dp).glassVerticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) { content() }
                     if (confirm != null || dismiss != null) {
-                        Spacer(Modifier.height(20.dp))
+                        Spacer(Modifier.height(28.dp))
                         Row(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp, if (centered) Alignment.CenterHorizontally else Alignment.End),
