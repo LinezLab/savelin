@@ -411,7 +411,6 @@ fun App(
                                 onClick = { draftPrivate = false },
                                 height = 40.dp,
                                 tint = if (!draftPrivate) Candy.Sky else Color.Unspecified,
-                                ink = if (!draftPrivate) Color.White else Color.Unspecified,
                             ) {
                                 if (!draftPrivate) AppIcons.Icon(AppIcons.Normal, null, tint = Color.White, size = 10.dp)
                                 Text("Public", color = if (!draftPrivate) Color.White else clear.ink)
@@ -420,7 +419,6 @@ fun App(
                                 onClick = { draftPrivate = true },
                                 height = 40.dp,
                                 tint = if (draftPrivate) Candy.Grape else Color.Unspecified,
-                                ink = if (draftPrivate) Color.White else Color.Unspecified,
                             ) {
                                 if (draftPrivate) AppIcons.Icon(AppIcons.Normal, null, tint = Color.White, size = 10.dp)
                                 Text("Private", color = if (draftPrivate) Color.White else clear.ink)
