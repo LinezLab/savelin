@@ -168,7 +168,7 @@ fun HomeScreen(
                     }
                 }
             },
-            state = rememberPullToRefreshState(positionalThreshold = 96.dp),
+            state = rememberPullToRefreshState(),
             modifier = Modifier.fillMaxSize().weight(1f),
         ) {
         LazyVerticalStaggeredGrid(
