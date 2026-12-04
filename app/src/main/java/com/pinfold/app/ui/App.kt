@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.getTop
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -53,6 +54,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -319,6 +321,13 @@ fun App(
         detail = target
         viewModel.recordOpen(target.bookmark)
     }
+    val density = LocalDensity.current
+    val immersiveHome = appearance.immersiveMode && tab != HomeTab.SETTINGS
+    val immersiveTopPadding = if (appearance.immersiveMode) {
+        with(density) { stableTopInsets(true).getTop(density).toDp() }
+    } else {
+        0.dp
+    }
     OverscrollProvider(scrollFactory, scrollStyle.bounceStyle) {
     GlassStage(
         wallpaper = {
@@ -341,7 +350,7 @@ fun App(
             Box(Modifier.fillMaxSize()) {
                 Box(
                     Modifier.fillMaxSize().windowInsetsPadding(
-                        stableTopInsets(appearance.immersiveMode),
+                        if (immersiveHome) WindowInsets(0, 0, 0, 0) else stableTopInsets(appearance.immersiveMode),
                     ),
                 ) {
                     if (tab == HomeTab.SETTINGS) {
@@ -365,7 +374,8 @@ fun App(
                             onOpen = { detail = it; selectedIds = emptySet() },
                             selectedIds = selectedIds,
                             onStartSelection = { id -> selectedIds = setOf(id) },
-                            onToggleSelected = { id -> selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id },
+                            onToggleSelected = { id -> if (id in selectedIds) selectedIds - id else selectedIds + id },
+                            immersiveTopPadding = immersiveTopPadding,
                         )
                     }
                 }

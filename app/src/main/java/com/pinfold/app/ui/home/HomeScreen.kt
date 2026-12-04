@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -97,6 +98,7 @@ fun HomeScreen(
     onStartSelection: (Long) -> Unit = {},
     onToggleSelected: (Long) -> Unit = {},
     privateOnly: Boolean = false,
+    immersiveTopPadding: Dp = 0.dp,
 ) {
     val allItems by viewModel.items.collectAsState()
     val privateItems by viewModel.privateItems.collectAsState()
@@ -127,7 +129,7 @@ fun HomeScreen(
                 "${distinctItems.size} result${if (distinctItems.size == 1) "" else "s"}",
                 style = MaterialTheme.typography.labelMedium,
                 color = clear.onGlass,
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(horizontal = 16.dp).padding(top = immersiveTopPadding),
             )
             if (query.trim().startsWith("http")) {
                 GlassPill(
@@ -141,7 +143,7 @@ fun HomeScreen(
                     "No matches. Try a tag or a site name.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = clear.onGlass,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp).padding(top = immersiveTopPadding),
                 )
             }
         }
@@ -150,7 +152,7 @@ fun HomeScreen(
                 "No private bookmarks",
                 style = MaterialTheme.typography.bodyMedium,
                 color = clear.onGlass,
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(horizontal = 16.dp).padding(top = immersiveTopPadding),
             )
         }
         val gridOverscroll = rememberIosOverscrollEffect()
@@ -177,7 +179,7 @@ fun HomeScreen(
             modifier = Modifier.fillMaxSize().glassOverscrollLayer(gridOverscroll),
             contentPadding = PaddingValues(
                 start = 4.dp,
-                top = 0.dp,
+                top = immersiveTopPadding,
                 end = 4.dp,
                 bottom = 88.dp + androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
             ),
