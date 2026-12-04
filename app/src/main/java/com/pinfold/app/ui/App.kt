@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.getTop
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -54,7 +53,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -73,6 +71,7 @@ import com.pinfold.app.ui.components.FilterRail
 import com.pinfold.app.ui.components.FloatingPillNav
 import com.pinfold.app.ui.components.shareText
 import com.pinfold.app.ui.components.stableTopInsets
+import com.pinfold.app.ui.components.rememberImmersiveTopPadding
 import com.pinfold.app.ui.background.effectiveBackgroundFps
 import com.pinfold.app.ui.background.rememberAppInForeground
 import com.pinfold.app.ui.background.rememberPowerSaveMode
@@ -321,10 +320,9 @@ fun App(
         detail = target
         viewModel.recordOpen(target.bookmark)
     }
-    val density = LocalDensity.current
     val immersiveHome = appearance.immersiveMode && tab != HomeTab.SETTINGS
     val immersiveTopPadding = if (appearance.immersiveMode) {
-        with(density) { stableTopInsets(true).getTop(density).toDp() }
+        rememberImmersiveTopPadding()
     } else {
         0.dp
     }
