@@ -77,6 +77,8 @@ data class AppSettings(
     val adaptiveLuminance: Boolean = false,
     val touchHoldEffect: Boolean = true,
     val backgroundType: String = "GENERATED",
+    val laptopPort: Int = 8443,
+    val maxSessions: Int = 1,
     val backgroundStyle: String = "PETALS",
     val backgroundHue: Float = 220f,
     val backgroundLoopSeconds: Int = 40,
@@ -156,6 +158,8 @@ class SettingsRepository(private val context: Context) {
             adaptiveLuminance = p[Keys.adaptiveLuminance] ?: false,
             touchHoldEffect = p[Keys.touchHoldEffect] ?: true,
             backgroundType = p[Keys.backgroundType] ?: "GENERATED",
+            laptopPort = p[Keys.laptopPort] ?: 8443,
+            maxSessions = (p[Keys.maxSessions] ?: 1).coerceIn(1, 3),
             backgroundStyle = p[Keys.backgroundStyle] ?: "PETALS",
             backgroundHue = p[Keys.backgroundHue] ?: 220f,
             backgroundLoopSeconds = p[Keys.backgroundLoopSeconds] ?: 40,
@@ -307,6 +311,8 @@ class SettingsRepository(private val context: Context) {
         val adaptiveLuminance = booleanPreferencesKey("adaptiveLuminance")
         val touchHoldEffect = booleanPreferencesKey("touchHoldEffect")
         val backgroundType = stringPreferencesKey("backgroundType")
+        val laptopPort = intPreferencesKey("laptopPort")
+        val maxSessions = intPreferencesKey("maxSessions")
         val backgroundStyle = stringPreferencesKey("backgroundStyle")
         val backgroundHue = floatPreferencesKey("backgroundHue")
         val backgroundLoopSeconds = intPreferencesKey("backgroundLoopSeconds")

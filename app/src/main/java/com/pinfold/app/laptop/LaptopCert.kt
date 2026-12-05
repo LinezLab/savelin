@@ -34,7 +34,7 @@ object LaptopCert {
         }
     }
 
-    data class Material(val keyStore: KeyStore, val fingerprint: String)
+    data class Material(val keyStore: KeyStore, val sslContext: SSLContext, val fingerprint: String)
 
     fun material(context: Context, hostnames: List<String>, addresses: List<String>, regenerate: Boolean = false): Material {
         val dir = File(context.filesDir, DIR).apply { mkdirs() }
@@ -56,7 +56,7 @@ object LaptopCert {
         kmf.init(ks, PASSWORD.toCharArray())
         val ssl = SSLContext.getInstance("TLS")
         ssl.init(kmf.keyManagers, null, SecureRandom())
-        return Material(ks, fingerprint(cert))
+        return Material(ks, ssl, fingerprint(cert))
     }
 
     fun fingerprint(cert: X509Certificate): String =
