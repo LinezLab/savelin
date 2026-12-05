@@ -115,6 +115,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         setSearchActive(false)
     }
     fun openGlassMotion() { settingsPageState.value = "GLASS_MOTION" }
+    fun openLaptopAccess() { settingsPageState.value = "LAPTOP" }
     fun closeSettingsPage() { settingsPageState.value = "HOME" }
 
     fun setSearchActive(value: Boolean) {

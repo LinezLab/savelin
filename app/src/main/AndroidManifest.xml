@@ -95,6 +95,17 @@
         </activity>
 
         <service
+            android:name=".laptop.LaptopAccessTile"
+            android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:icon="@drawable/ic_settings">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.TILE_OLD_VERSIONS" android:value="true" />
+        </service>
+
+        <service
             android:name=".laptop.LaptopAccessService"
             android:exported="false"
             android:foregroundServiceType="specialUse">

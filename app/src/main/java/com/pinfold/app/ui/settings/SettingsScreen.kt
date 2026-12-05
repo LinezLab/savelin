@@ -177,6 +177,7 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
             SettingsCard {
                 SettingsRow(AppIcons.Export, Candy.Sky, "Backup and export") { exportLauncher.launch("sonil-backup.zip") }
                 SettingsRow(AppIcons.Import, Candy.Mint, "Import") { importLauncher.launch("application/zip") }
+                SettingsRow(AppIcons.Open, Candy.Tangerine, "Laptop access", "Serve your library over the local network") { viewModel.openLaptopAccess() }
                 importResult?.let { Text("Imported $it new bookmarks", color = com.pinfold.app.ui.glass.theme.clear.ink) }
             }
         }

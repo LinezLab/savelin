@@ -13,6 +13,7 @@ The launcher icons and notification glyph were supplied by the project owner; se
 - **Organise.** Important, archived, tags, collections, notes, search (SQLite FTS), and reminders with notifications.
 - **Appearance & Motion.** Five glass presets, five motion styles, transition picker, animation speed, haptics, hold-to-preview delay/effect, reduce-transparency/reduce-motion, low-end device mode and an FPS overlay.
 - **Privacy controls.** Offline mode, a network-transparency log of every host contacted, biometric lock, and ZIP backup/export/import that keeps your data on your device.
+- **Laptop access (off by default).** Start a private HTTPS server on the phone and open the library in a laptop browser over the same Wi-Fi, a phone hotspot, or USB tethering — no internet or account needed. A 6-digit PIN and your approval on the phone are required; the browser warns about the self-signed certificate (compare the fingerprint shown on both). Full details below.
 
 > Honest limit: no account-free method can fetch previews for private accounts, login-walled posts, or content a platform deliberately hides from link-preview requests. Sonil reduces failures with extra fallbacks and manual images, but cannot guarantee a real image for every link.
 
@@ -26,6 +27,18 @@ The launcher icons and notification glyph were supplied by the project owner; se
 6. Android cloud auto-backup is disabled (`allowBackup=false`), cleartext traffic is denied, no cookies are stored, and redirects are capped.
 
 `INTERNET` is declared because link previews require it. This is compensated for by the transparency log, Offline mode, and the rule that no traffic happens unless a link is being fetched. An optional third-party proxy is off by default with a clear warning.
+
+Local network access is a separate, explicit action (see below); it never contacts the internet and is never enabled automatically.
+
+## Laptop access (local web companion)
+
+**Settings → Laptop access.** Nothing listens until you flip the switch. The phone generates a self-signed certificate (EC P-256, valid one year) and a new 6-digit PIN each time the server starts, then serves an offline web app over HTTPS on port 8443. Open one of the shown `https://…` addresses in a laptop browser on the same Wi-Fi, a phone hotspot, or USB tethering. The browser warns about the unknown certificate on first visit: compare the fingerprint shown in the browser with the one on the phone, then continue. Enter the PIN and approve the browser on the phone; a session cookie and CSRF token protect all further requests.
+
+Security rules: only private IPv4 connections are accepted (Wi-Fi/hotspot/USB), cellular interfaces are never used, the session is `Secure`/`HttpOnly`/`SameSite=Strict`, host and Origin are checked to prevent DNS-rebinding, no CORS headers are sent, the page is served with a strict CSP and no external requests, and there are request-size, concurrency and rate limits. The private vault and sensitive previews are never served unless explicitly unlocked for the session. A foreground notification shows the address and a Stop button; the server also stops after idle time or when the network disappears. All local connections are recorded in the activity list.
+
+Connection modes: same Wi-Fi (recommended), phone hotspot, an app-created local-only Wi-Fi hotspot (where the phone supports it; needs nearby-Wi-Fi/location permission), and USB tethering. Numeric addresses are always shown; `savelin.local` name discovery is best-effort and may not work on every network. For a zero-setup stopgap, `scrcpy` (Apache-2.0) can mirror and control the phone screen over USB or LAN — that is a tool, not a Sonil feature.
+
+The web app is a small Vite + TypeScript + Preact bundle built in CI and shipped inside the APK (`web/`). Dependencies and licences are listed in `web/package.json`; no runtime requests leave the browser tab.
 
 ## Architecture
 

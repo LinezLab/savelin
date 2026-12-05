@@ -354,6 +354,7 @@ fun App(
                     if (tab == HomeTab.SETTINGS) {
                         when {
                             settingsPage == "GLASS_MOTION" -> com.pinfold.app.ui.settings.GlassMotionScreen(viewModel)
+                            settingsPage == "LAPTOP" -> com.pinfold.app.ui.settings.LaptopAccessScreen(viewModel)
                             settingsPage == "VAULT" -> Box(Modifier.fillMaxSize()) {
                                 HomeScreen(
                                     viewModel,
