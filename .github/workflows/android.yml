@@ -42,10 +42,16 @@ jobs:
       - name: Verify no inline scripts or styles
         working-directory: web
         run: |
-          if grep -Eqi '<(script|style)[^>]*>' dist/index.html; then
-            echo "::error::Built index.html contains inline script/style; CSP 'self' forbids it"
+          if grep -qi '<style' dist/index.html; then
+            echo "::error::Built index.html contains an inline <style>; CSP 'self' forbids it"
             exit 1
           fi
+          for tag in $(grep -Eio '<script[^>]*>' dist/index.html); do
+            case "$tag" in
+              *src=*) ;;
+              *) echo "::error::Built index.html contains an inline script; CSP 'self' forbids it"; exit 1 ;;
+            esac
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: web-dist

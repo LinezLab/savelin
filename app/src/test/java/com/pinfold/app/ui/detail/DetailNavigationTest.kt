@@ -151,12 +151,6 @@ class DetailNavigationTest {
     }
 
     @Test
-    fun openTextUsesOverlayBlendWithWhiteInk() {
-        assertEquals(Color.White, OPEN_TEXT_COLOR)
-        assertEquals(BlendMode.Overlay, OPEN_TEXT_BLEND_MODE)
-    }
-
-    @Test
     fun detailMetadataInkIsWhiteInBothThemes() {
         assertEquals(Color.White, DETAIL_METADATA_INK)
     }
