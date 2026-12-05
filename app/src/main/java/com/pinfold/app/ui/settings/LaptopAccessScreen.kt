@@ -22,7 +22,7 @@ import androidx.core.content.ContextCompat
 import com.pinfold.app.laptop.LaptopAccessService
 import com.pinfold.app.laptop.LaptopAccessState
 import com.pinfold.app.ui.components.AppIcons
-import com.pinfold.app.ui.glass.GlassChip
+import com.pinfold.app.ui.glass.GlassPill
 import com.pinfold.app.ui.glass.SavelinGlassDialog
 import com.pinfold.app.ui.glass.theme.Candy
 import com.pinfold.app.ui.glass.theme.clear
@@ -52,7 +52,9 @@ fun LaptopAccessScreen(viewModel: HomeViewModel) {
                     Text("Open on your laptop:", color = clear.onGlassSoft)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                         addresses.forEach { address ->
-                            GlassChip(label = address, onClick = { copyToClipboard(context, address) })
+                            GlassPill(onClick = { copyToClipboard(context, address) }, label = "Copy address") {
+                                Text(address, color = clear.onGlassSoft)
+                            }
                         }
                     }
                     Text("PIN: $pin", color = clear.onGlass, fontWeight = FontWeight.Bold)
