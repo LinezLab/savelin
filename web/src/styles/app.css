@@ -1,0 +1,22 @@
+.app-root {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+}
+
+.status-card {
+  padding: 24px 32px;
+  border-radius: 20px;
+  text-align: center;
+}
+
+.status-card h1 {
+  font-size: 22px;
+  margin-bottom: 8px;
+}
+
+.status-text {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
