@@ -5,7 +5,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
@@ -35,6 +34,7 @@ class LaptopAccessService : Service() {
     private val job = SupervisorJob()
     private val scope = CoroutineScope(Dispatchers.IO + job)
     private var server: LanServer? = null
+    private var sessionStore: SessionStore? = null
     private var wifiLock: WifiManager.WifiLock? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
@@ -60,17 +60,20 @@ class LaptopAccessService : Service() {
             LaptopAccessState.setFingerprint(cert.fingerprint)
             LaptopAccessState.setRunning(true)
             LaptopAccessTile.requestRefresh(this)
+            val sessions = SessionStore(settings.maxSessions.coerceIn(1, 3))
+            sessionStore = sessions
             val api = LaptopApi(
                 context = applicationContext,
                 repository = bookmarks,
                 settingsProvider = { runBlocking { repo.settings.first() } },
                 imageStore = imageStore,
-                store = SessionStore(settings.maxSessions.coerceIn(1, 3)),
+                store = sessions,
                 pinProvider = { LaptopAccessState.currentPin },
                 approval = { ip, ua, _ ->
                     val deferred = LaptopAccessState.requestApproval(ip, ua) ?: return@LaptopApi ApprovalResult.DENIED
-                    val allowed = try { withTimeoutOrNull(APPROVAL_TIMEOUT_MS) { deferred.await() } }
-                    catch (_: kotlinx.coroutines.CancellationException) { false }
+                    val allowed = try {
+                        runBlocking { withTimeoutOrNull(APPROVAL_TIMEOUT_MS) { deferred.await() } }
+                    } catch (_: kotlinx.coroutines.CancellationException) { false }
                     when (allowed) {
                         true -> ApprovalResult.APPROVED
                         false -> ApprovalResult.DENIED
@@ -90,6 +93,8 @@ class LaptopAccessService : Service() {
             LaptopAccessState.log("start_failed", error.javaClass.simpleName)
             server?.stop()
             server = null
+            sessionStore?.clear()
+            sessionStore = null
             LaptopAccessState.clear()
             LaptopAccessTile.requestRefresh(this)
             updateNotification("Stopped")
@@ -138,6 +143,8 @@ class LaptopAccessService : Service() {
 
     override fun onDestroy() {
         server?.stop()
+        sessionStore?.clear()
+        sessionStore = null
         getSystemService(ConnectivityManager::class.java)?.let { cm -> networkCallback?.let { runCatching { cm.unregisterNetworkCallback(it) } } }
         networkCallback = null
         runCatching { wifiLock?.takeIf { it.isHeld }?.release() }
