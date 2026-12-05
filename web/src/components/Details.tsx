@@ -8,7 +8,7 @@ export function Details({ item, onClose }: Props) {
       <section class="details glass" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Bookmark details">
         <button class="chip close" onClick={onClose} aria-label="Close details">✕</button>
         {item.imageWidth > 0 && <img class="hero" src={`/images/${item.id}`} alt="" width={item.imageWidth} height={item.imageHeight} />}
-        <h1>{item.displayTitle || item.title || item.url}</h1>
+        <h1>{item.title || item.url}</h1>
         {(item.siteName || item.platform) && <p class="source">{item.siteName || item.platform}{item.author ? ` · ${item.author}` : ''}</p>}
         <div class="stats">
           {item.postedAt && <span>{item.postedAt}</span>}

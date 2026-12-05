@@ -8,7 +8,7 @@ export function Grid({ items, onSelect }: Props) {
       {items.map((b) => {
         const hasImage = b.imageWidth > 0 && b.imageHeight > 0
         return (
-          <article class="card glass" key={b.id} onClick={() => onSelect(b)} tabindex="0"
+          <article class="card glass" key={b.id} onClick={() => onSelect(b)} tabIndex={0}
             onKeyDown={(e) => { if ((e as KeyboardEvent).key === 'Enter') onSelect(b) }}>
             {hasImage && <img src={`/images/${b.id}`} alt="" loading="lazy" width={b.imageWidth} height={b.imageHeight} />}
             <div class="card-body">

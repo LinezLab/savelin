@@ -1,3 +1,5 @@
+export const APP_NAME = 'Sonil'
+
 export interface Bookmark {
   id: number
   url: string

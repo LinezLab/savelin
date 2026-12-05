@@ -58,7 +58,7 @@ export function App() {
         })
       }
       if ((e.key === 'j' || e.key === 'k') && !selected) {
-        const i = bookmarks.indexOf(selected as Bookmark)
+        const i = selected ? bookmarks.indexOf(selected) : -1
         const next = e.key === 'j' ? Math.min(bookmarks.length - 1, i + 1) : Math.max(0, i - 1)
         setSelected(bookmarks[next] ?? null)
       }
