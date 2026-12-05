@@ -17,6 +17,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.pinfold.app.MainActivity
+import com.pinfold.app.R
 import com.pinfold.app.PinfoldApplication
 import com.pinfold.app.data.BookmarkRepository
 import com.pinfold.app.data.db.PinfoldDatabase
@@ -25,6 +26,7 @@ import com.pinfold.app.network.image.ImageStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.net.Inet4Address
