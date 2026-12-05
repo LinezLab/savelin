@@ -95,5 +95,6 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.fragment.ktx)
     implementation(libs.bouncycastle.prov)
+    implementation(libs.bouncycastle.pkix)
     testImplementation(libs.junit)
 }
