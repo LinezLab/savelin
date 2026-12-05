@@ -42,7 +42,8 @@ class BookmarkRepository(
     }
 
     suspend fun delete(id: Long) = bookmarks.delete(id)
-
+    suspend fun setImportant(id: Long, value: Boolean) = bookmarks.setImportant(id, value)
+    suspend fun setArchived(id: Long, value: Boolean) = bookmarks.setArchived(id, value)
     suspend fun setPrivate(id: Long, value: Boolean) = bookmarks.setPrivate(id, value)
 
     private fun sanitizeFts(query: String): String {

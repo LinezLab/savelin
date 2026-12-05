@@ -21,12 +21,7 @@ export interface Bookmark {
   createdAt: number
 }
 
-export interface ServerInfo {
-  fingerprint: string
-  port: number
-  status: string
-}
-
+export interface ServerInfo { fingerprint: string; port: number; status: string }
 export interface Settings {
   themeMode: string
   backgroundType: string
@@ -39,10 +34,12 @@ let csrf = ''
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers)
-  if (options.method && options.method !== 'GET') headers.set('X-CSRF-Token', csrf)
-  const res = await fetch(path, { ...options, headers: headers as any })
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  return res.json()
+  const method = (options.method ?? 'GET').toUpperCase()
+  if (method !== 'GET' && method !== 'HEAD') headers.set('X-CSRF-Token', csrf)
+  const response = await fetch(path, { ...options, method, headers, credentials: 'same-origin' })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  if (response.status === 204) return undefined as T
+  return response.json() as Promise<T>
 }
 
 export async function fetchInfo(): Promise<ServerInfo | null> {
@@ -51,13 +48,11 @@ export async function fetchInfo(): Promise<ServerInfo | null> {
 
 export async function pair(pin: string): Promise<boolean> {
   try {
-    const r = await fetch('/auth/pin', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-      body: JSON.stringify({ pin }),
-      credentials: 'same-origin',
+    const response = await fetch('/auth/pin', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin }), credentials: 'same-origin',
     })
-    return r.ok
+    return response.ok
   } catch { return false }
 }
 
@@ -67,8 +62,8 @@ export async function fetchCsrf(): Promise<string> {
 }
 
 export async function fetchBookmarks(params: Record<string, string> = {}): Promise<Bookmark[]> {
-  const q = new URLSearchParams(params).toString()
-  return request<Bookmark[]>(`/bookmarks${q ? `?${q}` : ''}`)
+  const query = new URLSearchParams(params).toString()
+  return request<Bookmark[]>(`/bookmarks${query ? `?${query}` : ''}`)
 }
 
 export async function fetchSettings(): Promise<Settings> {
@@ -77,15 +72,31 @@ export async function fetchSettings(): Promise<Settings> {
 
 export async function addLink(url: string): Promise<boolean> {
   try {
-    const res = await fetch('/bookmarks', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-      body: JSON.stringify({ url }),
+    const response = await request<{ ok: boolean }>('/bookmarks', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }),
     })
-    return res.ok
+    return response.ok
   } catch { return false }
 }
 
+export async function updateBookmark(id: number, patch: { title?: string; notes?: string; tags?: string[]; important?: boolean }): Promise<boolean> {
+  try {
+    const response = await request<{ ok: boolean }>(`/bookmarks/${id}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch),
+    })
+    return response.ok
+  } catch { return false }
+}
+
+export async function archiveBookmark(id: number): Promise<boolean> {
+  try { return (await request<{ ok: boolean }>(`/bookmarks/${id}`, { method: 'DELETE' })).ok } catch { return false }
+}
+
+export async function restoreBookmark(id: number): Promise<boolean> {
+  try { return (await request<{ ok: boolean }>(`/bookmarks/${id}/restore`, { method: 'POST' })).ok } catch { return false }
+}
+
 export async function logout(): Promise<void> {
-  try { await fetch('/auth/logout', { method: 'POST', headers: { 'X-CSRF-Token': csrf } }) } catch {}
+  try { await request<{ ok: boolean }>('/auth/logout', { method: 'POST' }) } catch {}
+  csrf = ''
 }
