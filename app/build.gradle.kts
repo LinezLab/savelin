@@ -94,5 +94,6 @@ dependencies {
     implementation(libs.koin.androidx.compose)
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.fragment.ktx)
+    implementation(libs.bouncycastle.prov)
     testImplementation(libs.junit)
 }
