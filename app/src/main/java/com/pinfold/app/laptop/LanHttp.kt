@@ -42,8 +42,19 @@ internal object LanHttp {
 
         val length = headers["content-length"]?.toIntOrNull() ?: 0
         if (length < 0 || length > maxBody) return null
-        val body = if (length > 0) input.readNBytes(length) else ByteArray(0)
+        val body = if (length > 0) readFully(input, length) else ByteArray(0)
         return HttpRequest(method, target, headers, body)
+    }
+
+    private fun readFully(input: InputStream, count: Int): ByteArray {
+        val out = ByteArray(count)
+        var offset = 0
+        while (offset < count) {
+            val read = input.read(out, offset, count - offset)
+            if (read < 0) break
+            offset += read
+        }
+        return if (offset == count) out else out.copyOf(offset)
     }
 
     private fun readLine(input: InputStream): String? {
