@@ -31,9 +31,9 @@ internal object LanHttp {
         val target = parts[1]
 
         val headers = LinkedHashMap<String, String>()
-        repeat(MAX_HEADERS) {
+        headers@ for (ignored in 0 until MAX_HEADERS) {
             val h = readLine(input) ?: return null
-            if (h.isEmpty()) return@repeat
+            if (h.isEmpty()) break@headers
             if (h.length > MAX_LINE) return null
             val idx = h.indexOf(':')
             if (idx <= 0) return null
