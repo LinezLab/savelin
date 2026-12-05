@@ -42,6 +42,7 @@ jobs:
       - name: Verify no inline scripts or styles
         working-directory: web
         run: |
+          cat dist/index.html
           if grep -qi '<style' dist/index.html; then
             echo "::error::Built index.html contains an inline <style>; CSP 'self' forbids it"
             exit 1
