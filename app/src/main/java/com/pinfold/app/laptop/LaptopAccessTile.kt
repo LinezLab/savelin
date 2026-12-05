@@ -1,5 +1,6 @@
 package com.pinfold.app.laptop
 
+import android.content.ComponentName
 import android.content.Intent
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
@@ -7,11 +8,7 @@ import android.service.quicksettings.TileService
 class LaptopAccessTile : TileService() {
     override fun onStartListening() {
         super.onStartListening()
-        qsTile?.let { tile ->
-            tile.state = if (LaptopAccessState.running.value) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-            tile.label = "Laptop access"
-            tile.updateTile()
-        }
+        updateTileState()
     }
 
     override fun onClick() {
@@ -20,6 +17,21 @@ class LaptopAccessTile : TileService() {
             stopService(Intent(this, LaptopAccessService::class.java))
         } else {
             startForegroundService(Intent(this, LaptopAccessService::class.java))
+        }
+        updateTileState()
+    }
+
+    private fun updateTileState() {
+        qsTile?.let { tile ->
+            tile.state = if (LaptopAccessState.running.value) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            tile.label = "Laptop access"
+            tile.updateTile()
+        }
+    }
+
+    companion object {
+        fun requestRefresh(context: android.content.Context) {
+            TileService.requestListeningState(context, ComponentName(context, LaptopAccessTile::class.java))
         }
     }
 }
