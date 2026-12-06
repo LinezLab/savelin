@@ -1,11 +1,9 @@
 package com.pinfold.app.laptop
 
-import android.content.Context
-import com.pinfold.app.data.BookmarkRepository
+import com.pinfold.app.data.model.Bookmark
 import com.pinfold.app.data.model.BookmarkWithTags
 import com.pinfold.app.data.settings.AppSettings
-import com.pinfold.app.network.image.FaviconPaths
-import com.pinfold.app.network.image.ImageStore
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
@@ -13,6 +11,16 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.net.URLDecoder
+
+/** The slice of the bookmark store the LAN API needs, so it can be tested without Room/Android. */
+interface LaptopLibrary {
+    fun active(): Flow<List<BookmarkWithTags>>
+    fun archived(): Flow<List<BookmarkWithTags>>
+    fun privateItems(): Flow<List<BookmarkWithTags>>
+    suspend fun findById(id: Long): Bookmark?
+    suspend fun save(bookmark: Bookmark, tagNames: List<String>): Long
+    suspend fun setArchived(id: Long, value: Boolean)
+}
 
 @Serializable
 data class BookmarkDto(
@@ -38,7 +46,14 @@ data class BookmarkDto(
 
 @Serializable data class PinRequest(val pin: String = "")
 @Serializable data class InfoDto(val fingerprint: String, val port: Int, val status: String)
-@Serializable data class SessionDto(val token: String, val csrf: String)
+@Serializable data class SessionDto(val csrf: String)
+@Serializable data class AddRequest(val url: String = "", val private: Boolean = false)
+@Serializable data class PatchRequest(
+    val title: String? = null,
+    val notes: String? = null,
+    val important: Boolean? = null,
+    val tags: List<String>? = null,
+)
 
 @Serializable
 data class SettingsDto(
@@ -50,15 +65,16 @@ data class SettingsDto(
 )
 
 class LaptopApi(
-    private val context: Context,
-    private val repository: BookmarkRepository,
+    private val library: LaptopLibrary,
     private val settingsProvider: () -> AppSettings,
-    private val imageStore: ImageStore,
     private val store: SessionStore,
     private val pinProvider: () -> String,
-    private val approval: (String, String, String) -> Boolean,
+    private val approval: (String, String) -> Boolean,
     private val fingerprintProvider: () -> String,
     private val portProvider: () -> Int,
+    private val imagePath: (Long) -> File,
+    private val faviconPath: (String) -> File,
+    private val enqueueAdd: (String, Boolean) -> Unit,
     private val onAction: (String, String) -> Unit = { _, _ -> },
 ) : ApiHandler {
 
@@ -68,35 +84,46 @@ class LaptopApi(
         val path = request.target.substringBefore('?')
         val query = request.target.substringAfter('?', "")
 
+        // Public routes: pairing must be reachable before any session exists.
         if (path == "/api/v1/info" && request.method == "GET") {
             return json(200, json.encodeToString(InfoDto(fingerprintProvider(), portProvider(), "running")))
+        }
+        if (request.method == "OPTIONS") {
+            return LanHttp.bytes(204, "text/plain", ByteArray(0), mapOf("Allow" to "GET, POST, PATCH, DELETE, HEAD, OPTIONS"))
+        }
+        if (path == "/auth/pin" && request.method == "POST") {
+            return handlePin(request, clientIp)
         }
 
         val session = store.get(LaptopSecurity.parseCookies(request.headers["cookie"])["SID"])
             ?: return json(401, "{\"error\":\"unauthorized\"}")
 
+        if (request.method in setOf("POST", "PATCH", "DELETE") &&
+            request.headers["x-csrf-token"] != session.csrf
+        ) {
+            return json(403, "{\"error\":\"csrf\"}")
+        }
+
+        val id = path.removePrefix("/bookmarks/").substringBefore('/').toLongOrNull()
+        val sub = path.removePrefix("/bookmarks/$id").trim('/')
         return when {
             path == "/auth/logout" && request.method == "POST" -> {
                 store.remove(session.token)
                 json(200, "{\"ok\":true}")
             }
-            path == "/auth/csrf" && request.method == "GET" ->
-                json(200, "{\"csrf\":\"${session.csrf}\"}")
-            path == "/auth/pin" && request.method == "POST" -> handlePin(request, clientIp)
+            path == "/auth/csrf" && request.method == "GET" -> json(200, "{\"csrf\":\"${session.csrf}\"}")
             path == "/bookmarks" && request.method == "GET" -> listBookmarks(query, session)
-            path.startsWith("/bookmarks/") && request.method == "GET" ->
-                path.removePrefix("/bookmarks/").toLongOrNull()?.let { getBookmark(it, session) }
-                    ?: json(404, "{\"error\":\"not_found\"}")
+            path == "/bookmarks" && request.method == "POST" -> addBookmark(request, clientIp)
+            id != null && sub == "restore" && request.method == "POST" -> setArchived(id, false, session, clientIp)
+            id != null && sub.isNotEmpty() -> json(404, "{\"error\":\"not_found\"}")
+            id != null && request.method == "GET" -> getBookmark(id, session)
+            id != null && request.method == "PATCH" -> patchBookmark(id, request, session, clientIp)
+            id != null && request.method == "DELETE" -> setArchived(id, true, session, clientIp)
             path.startsWith("/images/") && request.method == "GET" ->
                 path.removePrefix("/images/").toLongOrNull()?.let { serveImage(it) }
                     ?: json(404, "{\"error\":\"not_found\"}")
             path.startsWith("/favicons/") && request.method == "GET" -> serveFavicon(path.removePrefix("/favicons/"))
             path == "/settings/appearance" && request.method == "GET" -> settings()
-            path == "/events" && request.method == "GET" -> LanHttp.bytes(
-                200, "text/event-stream",
-                "retry: 3000\n\nevent: hello\ndata: {}\n\n".toByteArray(),
-                mapOf("Cache-Control" to "no-cache", "Connection" to "keep-alive"),
-            )
             else -> json(404, "{\"error\":\"not_found\"}")
         }
     }
@@ -110,34 +137,74 @@ class LaptopApi(
             return json(if (locked) 429 else 401, "{\"error\":\"invalid_pin\"}")
         }
         val ua = request.headers["user-agent"] ?: "browser"
-        if (!approval(clientIp, ua, supplied)) return json(403, "{\"error\":\"denied\"}")
+        if (!approval(clientIp, ua)) return json(403, "{\"error\":\"denied\"}")
         store.clearPinFailures(clientIp)
         val session = store.create(clientIp, ua)
         onAction("pair", clientIp)
         return LanHttp.bytes(
             200, "application/json",
-            json.encodeToString(SessionDto(session.token, session.csrf)).toByteArray(),
+            json.encodeToString(SessionDto(session.csrf)).toByteArray(),
             mapOf("Set-Cookie" to LaptopSecurity.sessionCookie(session.token)),
         )
     }
 
+    private fun addBookmark(request: HttpRequest, clientIp: String): HttpResponse {
+        val body = String(request.body, Charsets.UTF_8)
+        val parsed = runCatching { json.decodeFromString<AddRequest>(body) }.getOrNull()
+            ?: return json(400, "{\"error\":\"bad_json\"}")
+        val url = Regex("https?://\\S+").find(parsed.url.trim())?.value
+            ?: return json(400, "{\"error\":\"invalid_url\"}")
+        if (url.length > 2048) return json(413, "{\"error\":\"url_too_long\"}")
+        enqueueAdd(url, parsed.private)
+        onAction("add", clientIp)
+        return json(202, "{\"queued\":true}")
+    }
+
+    private fun patchBookmark(id: Long, request: HttpRequest, session: LaptopSession, clientIp: String): HttpResponse {
+        val bookmark = runBlocking { library.findById(id) }
+            ?: return json(404, "{\"error\":\"not_found\"}")
+        if (bookmark.isPrivate && !session.serveVault) return json(403, "{\"error\":\"private\"}")
+        val patch = runCatching { json.decodeFromString<PatchRequest>(String(request.body, Charsets.UTF_8)) }.getOrNull()
+            ?: return json(400, "{\"error\":\"bad_json\"}")
+        patch.title?.let { if (it.length > 500) return json(413, "{\"error\":\"title_too_long\"}") }
+        patch.notes?.let { if (it.length > 20_000) return json(413, "{\"error\":\"notes_too_long\"}") }
+        patch.tags?.let { if (it.size > 32) return json(413, "{\"error\":\"too_many_tags\"}") }
+        val updated = bookmark.copy(
+            title = patch.title ?: bookmark.title,
+            notes = patch.notes ?: bookmark.notes,
+            isImportant = patch.important ?: bookmark.isImportant,
+            updatedAt = System.currentTimeMillis(),
+        )
+        val tags = patch.tags ?: currentTagNames(id)
+        runBlocking { library.save(updated, tags) }
+        onAction("edit", clientIp)
+        return getBookmark(id, session)
+    }
+
+    private fun setArchived(id: Long, archived: Boolean, session: LaptopSession, clientIp: String): HttpResponse {
+        val bookmark = runBlocking { library.findById(id) }
+            ?: return json(404, "{\"error\":\"not_found\"}")
+        if (bookmark.isPrivate && !session.serveVault) return json(403, "{\"error\":\"private\"}")
+        runBlocking { library.setArchived(id, archived) }
+        onAction(if (archived) "archive" else "restore", clientIp)
+        return json(200, "{\"ok\":true}")
+    }
+
     private fun listBookmarks(query: String, session: LaptopSession): HttpResponse {
-        val params = query.split('&').mapNotNull { p ->
-            val i = p.indexOf('=')
-            if (i <= 0) null else p.substring(0, i) to runCatching { URLDecoder.decode(p.substring(i + 1), "UTF-8") }.getOrDefault("")
-        }.toMap()
-        var items = runBlocking { repository.observeAll().first() }.filter { !it.bookmark.isArchived }
-        if (session.serveVault) {
-            items = (items + runBlocking { repository.observePrivate().first() })
-                .distinctBy { it.bookmark.id }
+        val params = parseQuery(query)
+        val archived = params["archived"]?.toBooleanStrictOrNull() ?: false
+        var items = runBlocking { if (archived) library.archived().first() else library.active().first() }
+        if (session.serveVault && !archived) {
+            items = (items + runBlocking { library.privateItems().first() }).distinctBy { it.bookmark.id }
         }
         params["important"]?.toBooleanStrictOrNull()?.let { v -> items = items.filter { it.bookmark.isImportant == v } }
         params["tag"]?.let { t -> items = items.filter { b -> b.tags.any { it.name.equals(t, true) } } }
         params["platform"]?.let { p -> items = items.filter { it.bookmark.platform.equals(p, true) } }
         params["q"]?.takeIf { it.isNotBlank() }?.let { q ->
             items = items.filter { b ->
-                listOf(b.bookmark.url, b.bookmark.title, b.bookmark.description, b.bookmark.caption,
-                    b.bookmark.notes, b.bookmark.siteName).any { it.contains(q, true) }
+                val hay = listOf(b.bookmark.url, b.bookmark.title, b.bookmark.description, b.bookmark.caption,
+                    b.bookmark.notes, b.bookmark.siteName) + b.tags.map { it.name }
+                hay.any { it.contains(q, true) }
             }
         }
         val cursor = params["cursor"]?.toLongOrNull() ?: 0L
@@ -147,24 +214,30 @@ class LaptopApi(
     }
 
     private fun getBookmark(id: Long, session: LaptopSession): HttpResponse {
-        val item = runBlocking { repository.findById(id) }
+        val item = runBlocking { library.findById(id) }
             ?: return json(404, "{\"error\":\"not_found\"}")
-        val tags = runBlocking { repository.observeAll().first() }
-            .firstOrNull { it.bookmark.id == id }?.tags ?: emptyList()
-        val b = BookmarkWithTags(item, tags)
-        if (b.bookmark.isPrivate && !session.serveVault) return json(403, "{\"error\":\"private\"}")
-        return json(200, json.encodeToString(b.toDto()))
+        if (item.isPrivate && !session.serveVault) return json(403, "{\"error\":\"private\"}")
+        return json(200, json.encodeToString(BookmarkWithTags(item, currentTags(id)).toDto()))
     }
 
+    private fun currentTags(id: Long): List<com.pinfold.app.data.model.Tag> =
+        allLists().firstOrNull { it.bookmark.id == id }?.tags ?: emptyList()
+
+    private fun currentTagNames(id: Long): List<String> = currentTags(id).map { it.name }
+
+    private fun allLists(): List<BookmarkWithTags> = runBlocking {
+        library.active().first() + library.archived().first() + library.privateItems().first()
+    }.distinctBy { it.bookmark.id }
+
     private fun serveImage(id: Long): HttpResponse {
-        val f = File(imageStore.pathFor(id))
+        val f = imagePath(id)
         if (!f.exists()) return json(404, "{\"error\":\"not_found\"}")
         return LanHttp.bytes(200, "image/webp", f.readBytes(), mapOf("Cache-Control" to "private, max-age=3600"))
     }
 
     private fun serveFavicon(rawHost: String): HttpResponse {
         val host = rawHost.replace(Regex("[^a-zA-Z0-9.-]"), "")
-        val f = File(FaviconPaths.pathFor(context, host))
+        val f = faviconPath(host)
         if (!f.exists()) return json(404, "{\"error\":\"not_found\"}")
         return LanHttp.bytes(200, "image/webp", f.readBytes(), mapOf("Cache-Control" to "public, max-age=86400"))
     }
@@ -173,6 +246,11 @@ class LaptopApi(
         val s = settingsProvider()
         return json(200, json.encodeToString(SettingsDto(s.themeMode, s.backgroundType, s.reduceMotion, s.reduceTransparency, s.glassPreset)))
     }
+
+    private fun parseQuery(query: String): Map<String, String> = query.split('&').mapNotNull { p ->
+        val i = p.indexOf('=')
+        if (i <= 0) null else p.substring(0, i) to runCatching { URLDecoder.decode(p.substring(i + 1), "UTF-8") }.getOrDefault("")
+    }.toMap()
 
     private fun json(status: Int, body: String) = LanHttp.json(status, body)
 

@@ -45,6 +45,8 @@ class BookmarkRepository(
 
     suspend fun setPrivate(id: Long, value: Boolean) = bookmarks.setPrivate(id, value)
 
+    suspend fun setArchived(id: Long, value: Boolean) = bookmarks.setArchived(id, value)
+
     private fun sanitizeFts(query: String): String {
         val words = query.trim().lowercase().split(Regex("\\s+"))
             .map { it.replace(Regex("[^\\p{L}\\p{N}]"), "") }

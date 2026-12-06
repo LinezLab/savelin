@@ -5,7 +5,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
@@ -14,11 +13,9 @@ import android.net.NetworkRequest
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
-import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.pinfold.app.MainActivity
 import com.pinfold.app.R
-import com.pinfold.app.PinfoldApplication
 import com.pinfold.app.data.BookmarkRepository
 import com.pinfold.app.data.db.PinfoldDatabase
 import com.pinfold.app.data.settings.SettingsRepository
@@ -29,6 +26,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.Inet4Address
 import java.net.NetworkInterface
 
@@ -36,7 +34,9 @@ class LaptopAccessService : Service() {
     private val job = SupervisorJob()
     private val scope = CoroutineScope(Dispatchers.IO + job)
     private var server: LanServer? = null
+    private var sessions: SessionStore? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -59,42 +59,70 @@ class LaptopAccessService : Service() {
         try {
             val repo = SettingsRepository(applicationContext)
             val settings = runBlocking { repo.settings.first() }
-            if (settings.biometricLock && !LaptopAccessState.running.value) {
-                // Unlock is enforced by the entry UI before this service is started.
-            }
             val db = PinfoldDatabase.get(applicationContext)
             val bookmarks = BookmarkRepository(db.bookmarkDao(), db.tagDao())
             val imageStore = ImageStore(applicationContext, okhttp3.OkHttpClient())
             LaptopAccessState.newPin()
-            val addresses = localAddresses()
-            LaptopAccessState.setAddresses(addresses)
-            val cert = LaptopCert.material(this, listOf("savelin.local", *addresses.map { it.removePrefix("https://").substringBefore(':') }.toTypedArray()), addresses.map { it.removePrefix("https://").substringBefore(':') })
+            val ips = localIps()
+            LaptopAccessState.setAddresses(ips.map { "https://$it" })
+            val cert = LaptopCert.material(this, listOf("savelin.local") + ips, ips)
             LaptopAccessState.setFingerprint(cert.fingerprint)
-            LaptopAccessState.setRunning(true)
+            val store = SessionStore(settings.maxSessions.coerceIn(1, 3))
+            sessions = store
+            val library = object : LaptopLibrary {
+                override fun active() = bookmarks.observeAll()
+                override fun archived() = bookmarks.observeArchived()
+                override fun privateItems() = bookmarks.observePrivate()
+                override suspend fun findById(id: Long) = bookmarks.findById(id)
+                override suspend fun save(bookmark: com.pinfold.app.data.model.Bookmark, tagNames: List<String>) =
+                    bookmarks.save(bookmark, tagNames)
+                override suspend fun setArchived(id: Long, value: Boolean) = bookmarks.setArchived(id, value)
+            }
             val api = LaptopApi(
-                context = applicationContext,
-                repository = bookmarks,
+                library = library,
                 settingsProvider = { runBlocking { repo.settings.first() } },
-                imageStore = imageStore,
-                store = SessionStore(settings.maxSessions.coerceIn(1, 3)),
+                store = store,
                 pinProvider = { LaptopAccessState.currentPin },
-                approval = { ip, ua, _ ->
-                    val deferred = LaptopAccessState.requestApproval(ip, ua) ?: return@LaptopApi false
-                    runBlocking { deferred.await() }
+                approval = approval@ { ip, ua ->
+                    val deferred = LaptopAccessState.requestApproval(ip, ua) ?: return@approval false
+                    withTimeoutOrNull(60_000L) { deferred.await() } ?: run {
+                        LaptopAccessState.timeoutApproval()
+                        false
+                    }
                 },
                 fingerprintProvider = { LaptopAccessState.fingerprint.value },
                 portProvider = { server?.boundPort ?: settings.laptopPort },
+                imagePath = { id -> java.io.File(imageStore.pathFor(id)) },
+                faviconPath = { host -> java.io.File(com.pinfold.app.network.image.FaviconPaths.pathFor(applicationContext, host)) },
+                enqueueAdd = { url, isPrivate ->
+                    val work = androidx.work.OneTimeWorkRequestBuilder<com.pinfold.app.work.LinkFetchWorker>()
+                        .setConstraints(
+                            androidx.work.Constraints.Builder()
+                                .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED)
+                                .build(),
+                        )
+                        .setInputData(androidx.work.workDataOf(
+                            com.pinfold.app.work.LinkFetchWorker.KEY_URL to url,
+                            com.pinfold.app.work.LinkFetchWorker.KEY_IS_PRIVATE to isPrivate,
+                        ))
+                        .build()
+                    androidx.work.WorkManager.getInstance(applicationContext).enqueue(work)
+                },
                 onAction = { action, ip -> LaptopAccessState.log(action, ip) },
             )
             server = LanServer(this, cert.sslContext, api) { status ->
                 scope.launch { updateNotification(status) }
             }
-            val port = server!!.start(settings.laptopPort)
-            LaptopAccessState.setAddresses(localAddresses().map { "$it:$port" })
+            val port = runCatching { server!!.start(settings.laptopPort) }
+                .getOrElse { server!!.start(0) }
+            LaptopAccessState.setRunning(true)
+            LaptopAccessState.setAddresses(localIps().map { "https://$it:$port" })
             updateNotification("Running")
+            LaptopAccessTile.requestUpdate(this)
             monitorNetwork()
         } catch (e: Exception) {
             LaptopAccessState.log("start_failed", e.javaClass.simpleName)
+            cleanup()
             stopSelf()
         }
     }
@@ -102,15 +130,18 @@ class LaptopAccessService : Service() {
     private fun monitorNetwork() {
         val cm = getSystemService(ConnectivityManager::class.java) ?: return
         val request = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
-        cm.registerNetworkCallback(request, object : ConnectivityManager.NetworkCallback() {
+        val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
+                scope.launch { refreshAddresses() }
+            }
+            override fun onLost(network: Network) {
                 scope.launch {
-                    val port = server?.boundPort ?: 8443
-                    LaptopAccessState.setAddresses(localAddresses().map { "$it:$port" })
+                    if (localIps().isEmpty()) stopSelf() else refreshAddresses()
                 }
             }
-            override fun onLost(network: Network) { stopSelf() }
-        })
+        }
+        networkCallback = callback
+        runCatching { cm.registerNetworkCallback(request, callback) }
         val wm = applicationContext.getSystemService(WIFI_SERVICE) as? WifiManager
         wifiLock = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             wm?.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "sonil-lan")
@@ -118,13 +149,21 @@ class LaptopAccessService : Service() {
             @Suppress("DEPRECATION")
             wm?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "sonil-lan")
         }
+        runCatching { wifiLock?.acquire() }
     }
 
-    private fun localAddresses(): List<String> = NetworkInterface.getNetworkInterfaces().asSequence()
+    private fun refreshAddresses() {
+        val port = server?.boundPort ?: return
+        LaptopAccessState.setAddresses(localIps().map { "https://$it:$port" })
+        updateNotification("Running")
+    }
+
+    private fun localIps(): List<String> = NetworkInterface.getNetworkInterfaces().asSequence()
         .flatMap { it.inetAddresses.asSequence() }
         .filterIsInstance<Inet4Address>()
         .filter { !it.isLoopbackAddress && (it.isSiteLocalAddress || it.isLinkLocalAddress) }
-        .map { "https://${it.hostAddress}" }
+        .mapNotNull { it.hostAddress }
+        .distinct()
         .toList()
 
     private fun createChannel() {
@@ -161,11 +200,25 @@ class LaptopAccessService : Service() {
         } catch (_: Exception) {}
     }
 
-    override fun onDestroy() {
+    private fun cleanup() {
         server?.stop()
+        server = null
+        sessions?.clear()
+        sessions = null
         wifiLock?.release()
+        wifiLock = null
+        networkCallback?.let { cb ->
+            runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
+        }
+        networkCallback = null
         LaptopAccessState.clear()
+    }
+
+    override fun onDestroy() {
+        cleanup()
+        LaptopAccessTile.requestUpdate(this)
         job.cancel()
+        try { getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID) } catch (_: Exception) {}
         super.onDestroy()
     }
 

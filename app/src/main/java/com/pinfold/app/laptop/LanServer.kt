@@ -1,12 +1,11 @@
 package com.pinfold.app.laptop
 
 import android.content.Context
-import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLServerSocket
@@ -40,20 +39,27 @@ class LanServer(
 ) {
     private val running = AtomicBoolean(false)
     private val requestPool = Executors.newFixedThreadPool(8)
-    private val ssePool = Executors.newFixedThreadPool(2)
     private var serverSocket: ServerSocket? = null
     private var acceptThread: Thread? = null
+
+    @Volatile
+    var boundPort: Int = 0
+        private set
 
     val isRunning: Boolean get() = running.get()
 
     fun start(port: Int = 8443): Int {
-        if (!running.compareAndSet(false, true)) return boundPort
+        if (running.get()) return boundPort
         val factory = sslContext.serverSocketFactory
         val socket = factory.createServerSocket(port, 16, InetAddress.getByName("0.0.0.0")) as SSLServerSocket
         socket.enabledProtocols = arrayOf("TLSv1.3", "TLSv1.2").filter { it in socket.supportedProtocols }.toTypedArray()
         socket.soTimeout = 0
         serverSocket = socket
         boundPort = socket.localPort
+        if (!running.compareAndSet(false, true)) {
+            try { socket.close() } catch (_: Exception) {}
+            return boundPort
+        }
         onStatus("running")
         acceptThread = Thread {
             try {
@@ -71,10 +77,6 @@ class LanServer(
         return socket.localPort
     }
 
-    @Volatile
-    var boundPort: Int = 0
-        private set
-
     private fun dispatch(client: Socket) {
         val local = client.localAddress.hostAddress.orEmpty()
         val remote = client.inetAddress.hostAddress.orEmpty()
@@ -82,36 +84,25 @@ class LanServer(
             client.close()
             return
         }
-        val pool = if (client is javax.net.ssl.SSLSocket && false) ssePool else requestPool
-        pool.execute {
+        requestPool.execute {
+            var headOnly = false
             try {
                 client.soTimeout = 15_000
-                val request = LanHttp.parse(client.getInputStream()) ?: run {
+                val request = LanHttp.parse(client.getInputStream())
+                if (request == null) {
                     LanHttp.write(client.getOutputStream(), LanHttp.json(400, "{\"error\":\"bad_request\"}"))
                     return@execute
                 }
-                if (request.target.startsWith("/api/v1/events")) {
-                    // SSE is handled by a dedicated long-lived connection; use the SSE pool.
-                    ssePool.execute { handleSse(client, request, remote) }
-                    return@execute
-                }
+                headOnly = request.method == "HEAD"
                 val response = api.handle(request, remote)?.let { secure(it) } ?: staticResponse(request)
-                LanHttp.write(client.getOutputStream(), response)
+                LanHttp.write(client.getOutputStream(), response, headOnly)
             } catch (e: Exception) {
-                try { LanHttp.write(client.getOutputStream(), LanHttp.json(500, "{\"error\":\"internal\"}")) } catch (_: Exception) {}
+                try {
+                    LanHttp.write(client.getOutputStream(), LanHttp.json(500, "{\"error\":\"internal\"}"), headOnly)
+                } catch (_: Exception) {}
             } finally {
                 try { client.close() } catch (_: Exception) {}
             }
-        }
-    }
-
-    private fun handleSse(client: Socket, request: HttpRequest, remote: String) {
-        try {
-            val response = api.handle(request, remote) ?: LanHttp.json(404, "{\"error\":\"not_found\"}")
-            LanHttp.write(client.getOutputStream(), response)
-        } catch (_: Exception) {
-        } finally {
-            try { client.close() } catch (_: Exception) {}
         }
     }
 
@@ -128,7 +119,7 @@ class LanServer(
 
     private fun staticResponse(request: HttpRequest): HttpResponse {
         if (request.method != "GET" && request.method != "HEAD") {
-            return LanHttp.json(405, "{\"error\":\"method_not_allowed\"}")
+            return LanHttp.json(405, "{\"error\":\"method_not_allowed\"}", mapOf("Allow" to "GET, HEAD"))
         }
         val path = LanHttp.assetPath(request.target) ?: return LanHttp.json(403, "{\"error\":\"forbidden\"}")
         val assetName = "web/$path"
@@ -142,7 +133,7 @@ class LanServer(
         return LanHttp.bytes(
             200,
             LanHttp.mime(path),
-            if (request.method == "HEAD") ByteArray(0) else data,
+            data,
             mapOf(
                 "Cache-Control" to cache,
                 "Content-Security-Policy" to csp,
@@ -158,7 +149,10 @@ class LanServer(
         try { serverSocket?.close() } catch (_: Exception) {}
         try { acceptThread?.join(2_000) } catch (_: Exception) {}
         requestPool.shutdownNow()
-        ssePool.shutdownNow()
+        try { requestPool.awaitTermination(1, TimeUnit.SECONDS) } catch (_: Exception) {}
+        serverSocket = null
+        acceptThread = null
+        boundPort = 0
         onStatus("stopped")
     }
 }

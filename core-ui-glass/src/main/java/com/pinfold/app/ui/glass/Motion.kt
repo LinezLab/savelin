@@ -54,7 +54,7 @@ data class MotionStyle(
         val Bouncy = MotionStyle(bounce = 0.75f, speed = 0.92f, press = 1.3f, wobble = 1.6f, stretch = 1.2f, bloom = 1.2f)
         val Jelly = MotionStyle(bounce = 0.95f, speed = 0.82f, press = 1.6f, wobble = 2.2f, stretch = 1.5f, bloom = 1.5f)
         val GlassSpring = MotionStyle(bounce = 0.62f, speed = 1.12f, press = 1.15f, wobble = 1.25f, stretch = 1.1f, bloom = 1.15f)
-        val Ios = MotionStyle(bounce = 0.55f, speed = 1f, press = 1.05f, wobble = 0.6f, stretch = 0.8f, bloom = 0.9f)
+        val Ios = MotionStyle(bounce = 0.72f, speed = 1f, press = 1.05f, wobble = 0.6f, stretch = 0.8f, bloom = 0.9f)
         val Presets = listOf(Calm, Normal, Ios, Bouncy, Jelly, GlassSpring)
         val Default = Ios
     }
@@ -158,7 +158,13 @@ object MotionSettings {
     }
 
     /** A designed damping ratio at the user's bounce: 1.6x calmer at 0, 0.4x springier at 1. */
-    fun damping(designed: Float): Float = (designed * (1f + (0.5f - style.bounce) * 1.2f)).coerceIn(0.12f, 0.98f)
+    fun damping(designed: Float): Float = dampingFor(designed, style.bounce)
+
+    /**
+     * Higher bounce means a lower damping ratio (more overshoot). Kept pure so the mapping is tested.
+     */
+    fun dampingFor(designed: Float, bounce: Float): Float =
+        (designed * (1f + (0.5f - bounce) * 1.2f)).coerceIn(0.12f, 0.98f)
 
     fun stiffness(designed: Float): Float = designed * style.speed.coerceIn(0.4f, 2.5f)
 }

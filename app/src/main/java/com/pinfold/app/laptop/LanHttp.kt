@@ -31,14 +31,22 @@ internal object LanHttp {
         val target = parts[1]
 
         val headers = LinkedHashMap<String, String>()
+        var terminated = false
         headers@ for (ignored in 0 until MAX_HEADERS) {
             val h = readLine(input) ?: return null
-            if (h.isEmpty()) break@headers
+            if (h.isEmpty()) { terminated = true; break@headers }
             if (h.length > MAX_LINE) return null
             val idx = h.indexOf(':')
             if (idx <= 0) return null
-            headers[h.substring(0, idx).trim().lowercase()] = h.substring(idx + 1).trim()
+            val name = h.substring(0, idx).trim().lowercase()
+            val value = h.substring(idx + 1).trim()
+            val previous = headers[name]
+            if (previous != null && previous != value) return null // conflicting duplicate header
+            headers[name] = value
         }
+        if (!terminated) return null // too many headers without a terminating blank line
+
+        if (headers.containsKey("transfer-encoding")) return null
 
         val length = headers["content-length"]?.toIntOrNull() ?: 0
         if (length < 0 || length > maxBody) return null
@@ -105,7 +113,7 @@ internal object LanHttp {
         body,
     )
 
-    fun write(output: java.io.OutputStream, response: HttpResponse) {
+    fun write(output: java.io.OutputStream, response: HttpResponse, headOnly: Boolean = false) {
         val reason = when (response.status) {
             200 -> "OK"; 201 -> "Created"; 204 -> "No Content"; 400 -> "Bad Request"
             401 -> "Unauthorized"; 403 -> "Forbidden"; 404 -> "Not Found"
@@ -116,7 +124,7 @@ internal object LanHttp {
         response.headers.forEach { (k, v) -> head.append(k).append(": ").append(v).append("\r\n") }
         head.append("Connection: close\r\n\r\n")
         output.write(head.toString().toByteArray(StandardCharsets.ISO_8859_1))
-        output.write(response.body)
+        if (!headOnly) output.write(response.body)
         output.flush()
     }
 }

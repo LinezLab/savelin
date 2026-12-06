@@ -1,4 +1,4 @@
-import { APP_NAME, fetchInfo, pair, fetchCsrf, fetchBookmarks, fetchSettings, addLink, logout } from './lib/api'
+import { APP_NAME, fetchInfo, pair, restoreSession, fetchBookmarks, fetchSettings, addLink, logout } from './lib/api'
 import type { Bookmark, ServerInfo, Settings } from './lib/api'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Grid } from './components/Grid'
@@ -31,20 +31,30 @@ export function App() {
       setStatus(`${items.length} items`)
     } catch {
       setStatus('Connection lost — retrying…')
-      setTimeout(refresh, 3000)
     }
   }
 
   useEffect(() => {
     fetchInfo().then(async (i) => {
       setInfo(i)
-      if (!i) { setStatus('Waiting for phone…'); setTimeout(() => location.reload(), 3000); return }
-      try { await fetchCsrf(); setPaired(true); setSettings(await fetchSettings()) }
-      catch { setPaired(false); setStatus('Pairing required') }
+      if (!i) { setStatus('Waiting for phone…'); return }
+      const restored = await restoreSession()
+      setPaired(restored)
+      if (restored) setSettings(await fetchSettings())
+      else setStatus('Pairing required')
     })
   }, [])
 
   useEffect(() => { if (paired) refresh() }, [paired, query, importantOnly, view])
+
+  // Bounded polling replaces the previously fake SSE stream.
+  useEffect(() => {
+    if (!paired) return
+    const tick = () => { if (document.visibilityState === 'visible') refresh() }
+    const id = window.setInterval(tick, 8000)
+    document.addEventListener('visibilitychange', tick)
+    return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', tick) }
+  }, [paired, query, importantOnly, view])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -76,7 +86,7 @@ export function App() {
 
   if (!paired) return <PairScreen info={info} onPaired={async (pin) => {
     const ok = await pair(pin)
-    if (ok) { await fetchCsrf(); setPaired(true); setSettings(await fetchSettings()) }
+    if (ok) { setPaired(true); setSettings(await fetchSettings()); refresh() }
     return ok
   }} />
 
@@ -92,7 +102,10 @@ export function App() {
       />
       {settings && <div class="ambient" data-preset={settings.backgroundType} data-theme={settings.themeMode} />}
       <Grid items={bookmarks} onSelect={setSelected} />
-      {selected && <Details item={selected} onClose={() => setSelected(null)} onChanged={refresh} />}
+      {selected && <Details item={selected} onClose={() => setSelected(null)} onChanged={() => {
+        setSelected(null)
+        refresh()
+      }} />}
     </div>
   )
 }

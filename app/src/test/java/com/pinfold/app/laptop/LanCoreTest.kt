@@ -61,6 +61,41 @@ class LanCoreTest {
     }
 
     @Test
+    fun rejectsUnterminatedHeaderBlock() {
+        val many = buildString {
+            append("GET / HTTP/1.1\r\n")
+            repeat(70) { append("X-H$it: v\r\n") }
+        }
+        assertNull(LanHttp.parse(ByteArrayInputStream(many.toByteArray())))
+    }
+
+    @Test
+    fun rejectsConflictingOrUnsupportedFraming() {
+        val conflicting = "POST /bookmarks HTTP/1.1\r\nContent-Length: 2\r\nContent-Length: 3\r\n\r\n{}"
+        assertNull(LanHttp.parse(ByteArrayInputStream(conflicting.toByteArray())))
+        val transfer = "POST /bookmarks HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n"
+        assertNull(LanHttp.parse(ByteArrayInputStream(transfer.toByteArray())))
+    }
+
+    @Test
+    fun headResponseHasNoBody() {
+        val out = java.io.ByteArrayOutputStream()
+        LanHttp.write(out, LanHttp.json(200, "{\"a\":1}"), headOnly = true)
+        val text = out.toString(Charsets.ISO_8859_1.name())
+        assertTrue(text.contains("HTTP/1.1 200"))
+        assertTrue(text.endsWith("\r\n\r\n"))
+    }
+
+    @Test
+    fun clearingStoreDropsSessions() {
+        val store = SessionStore(3)
+        store.create("10.0.0.1", "a")
+        store.create("10.0.0.2", "b")
+        store.clear()
+        assertTrue(store.all().isEmpty())
+    }
+
+    @Test
     fun assetPathRejectsTraversal() {
         assertEquals("index.html", LanHttp.assetPath("/"))
         assertEquals("assets/index.js", LanHttp.assetPath("/assets/index.js?v=1"))

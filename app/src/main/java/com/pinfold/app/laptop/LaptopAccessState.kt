@@ -58,6 +58,14 @@ object LaptopAccessState {
         if (allow) newPin()
     }
 
+    /** Called when phone approval is not granted within the timeout. */
+    fun timeoutApproval() {
+        if (_pendingApproval.value == null) return
+        _pendingApproval.value = null
+        approvalResult?.complete(false)
+        approvalResult = null
+    }
+
     fun log(action: String, ip: String) {
         _activity.value = (listOf(LaptopActivity(System.currentTimeMillis(), action, ip)) + _activity.value).take(50)
     }
@@ -67,6 +75,9 @@ object LaptopAccessState {
         _pin.value = ""
         currentPin = ""
         _pendingApproval.value = null
+        approvalResult?.complete(false)
+        approvalResult = null
         _addresses.value = emptyList()
+        _fingerprint.value = ""
     }
 }

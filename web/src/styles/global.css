@@ -98,7 +98,15 @@ a { color: inherit; text-decoration: none; }
 .details .close { position: absolute; right: 16px; top: 16px; }
 .details .hero { width: 100%; height: auto; max-height: 45dvh; object-fit: contain; border-radius: 12px; margin-bottom: 16px; }
 .details h1 { font-size: 24px; line-height: 1.25; margin-bottom: 6px; }
-.actions { display: flex; gap: 10px; margin-top: 20px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+
+.field { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; font-size: 12px; color: var(--ink-soft); }
+.field input, .field textarea {
+  width: 100%; padding: 10px 12px; border-radius: 10px; resize: vertical;
+  background: rgba(255,255,255,0.08); border: 1px solid var(--glass-rim);
+  color: var(--ink); font: inherit; font-size: 14px;
+}
+.chip:disabled { opacity: 0.5; cursor: default; }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }

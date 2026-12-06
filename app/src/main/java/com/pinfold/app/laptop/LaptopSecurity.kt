@@ -66,6 +66,7 @@ class SessionStore(private val maxSessions: Int = 1) {
 
     fun remove(token: String) { sessions.remove(token) }
     fun all(): List<LaptopSession> = sessions.values.toList()
+    fun clear() { sessions.clear() }
 
     /** Returns true when a PIN attempt is allowed; locks for 60s after 5 failures. */
     fun allowPinAttempt(ip: String): Boolean {

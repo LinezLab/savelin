@@ -1,5 +1,7 @@
 package com.pinfold.app.laptop
 
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
@@ -20,6 +22,18 @@ class LaptopAccessTile : TileService() {
             stopService(Intent(this, LaptopAccessService::class.java))
         } else {
             startForegroundService(Intent(this, LaptopAccessService::class.java))
+        }
+        requestUpdate(this)
+    }
+
+    companion object {
+        fun requestUpdate(context: Context) {
+            runCatching {
+                requestListeningState(
+                    context,
+                    ComponentName(context, LaptopAccessTile::class.java),
+                )
+            }
         }
     }
 }
