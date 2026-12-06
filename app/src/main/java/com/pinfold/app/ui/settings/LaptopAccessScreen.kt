@@ -37,6 +37,7 @@ fun LaptopAccessScreen(viewModel: HomeViewModel) {
     val addresses by LaptopAccessState.addresses.collectAsState()
     val pending by LaptopAccessState.pendingApproval.collectAsState()
     val activity by LaptopAccessState.activity.collectAsState()
+    val lastError by LaptopAccessState.lastError.collectAsState()
     val settings by viewModel.settings.collectAsState()
 
     SettingsScaffold("Laptop access", onBack = viewModel::closeSettingsPage) {
@@ -48,6 +49,9 @@ fun LaptopAccessScreen(viewModel: HomeViewModel) {
                         else context.stopService(Intent(context, LaptopAccessService::class.java))
                     }
                 })
+                if (lastError.isNotBlank()) {
+                    Text("Could not start: $lastError", color = Candy.Tomato)
+                }
                 if (running) {
                     Text("Open on your laptop:", color = clear.onGlassSoft)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {

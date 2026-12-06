@@ -29,10 +29,14 @@ object LaptopAccessState {
     private val _activity = MutableStateFlow<List<LaptopActivity>>(emptyList())
     val activity: StateFlow<List<LaptopActivity>> = _activity.asStateFlow()
 
+    private val _lastError = MutableStateFlow("")
+    val lastError: StateFlow<String> = _lastError.asStateFlow()
+
     var currentPin: String = ""
         private set
 
     fun setRunning(value: Boolean) { _running.value = value }
+    fun setError(value: String) { _lastError.value = value }
     fun setFingerprint(value: String) { _fingerprint.value = value }
     fun setAddresses(value: List<String>) { _addresses.value = value }
 

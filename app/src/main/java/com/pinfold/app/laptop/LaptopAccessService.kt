@@ -43,6 +43,9 @@ class LaptopAccessService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
+        // Foreground must be entered before any slow work: the system kills a
+        // startForegroundService() caller that has not called startForeground() in time.
+        startForeground(NOTIFICATION_ID, buildNotification("Starting…"))
         scope.launch { startServer() }
     }
 
@@ -56,6 +59,7 @@ class LaptopAccessService : Service() {
     }
 
     private fun startServer() {
+        LaptopAccessState.setError("")
         try {
             val repo = SettingsRepository(applicationContext)
             val settings = runBlocking { repo.settings.first() }
@@ -122,8 +126,11 @@ class LaptopAccessService : Service() {
             LaptopAccessTile.requestUpdate(this)
             monitorNetwork()
         } catch (e: Exception) {
-            LaptopAccessState.log("start_failed", e.javaClass.simpleName)
+            val message = "${e.javaClass.simpleName}: ${e.message.orEmpty().take(180)}"
+            LaptopAccessState.log("start_failed", "")
             cleanup()
+            LaptopAccessState.setError(message)
+            updateNotification("Failed to start")
             stopSelf()
         }
     }

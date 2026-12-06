@@ -1,0 +1,24 @@
+package com.pinfold.app.laptop
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.security.KeyPairGenerator
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
+
+class LaptopCertDerTest {
+    @Test
+    fun buildsValidSelfSignedEcCertificate() {
+        val pair = KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
+        val der = LaptopCert.buildCertificateDer(pair, "savelin.local")
+        val cert = CertificateFactory.getInstance("X.509")
+            .generateCertificate(der.inputStream()) as X509Certificate
+
+        cert.checkValidity()
+        cert.verify(pair.public)
+        assertEquals(pair.public, cert.publicKey)
+        assertTrue(cert.subjectX500Principal.name.contains("CN=savelin.local"))
+        assertTrue(cert.sigAlgName.contains("ECDSA", ignoreCase = true))
+    }
+}
