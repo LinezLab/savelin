@@ -21,7 +21,7 @@ class IosMotionSpecTest {
 
     @Test
     fun iosStyleIsDefaultLabelledAndPreselected() {
-        assertEquals(0.55f, MotionStyle.Ios.bounce, 0f)
+        assertEquals(0.72f, MotionStyle.Ios.bounce, 0f)
         assertEquals(1f, MotionStyle.Ios.speed, 0f)
         assertEquals(1.05f, MotionStyle.Ios.press, 0f)
         assertEquals(0.6f, MotionStyle.Ios.wobble, 0f)

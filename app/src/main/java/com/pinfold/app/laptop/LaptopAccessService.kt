@@ -85,9 +85,10 @@ class LaptopAccessService : Service() {
                 pinProvider = { LaptopAccessState.currentPin },
                 approval = approval@ { ip, ua ->
                     val deferred = LaptopAccessState.requestApproval(ip, ua) ?: return@approval false
-                    withTimeoutOrNull(60_000L) { deferred.await() } ?: run {
-                        LaptopAccessState.timeoutApproval()
-                        false
+                    runBlocking {
+                        val allowed = withTimeoutOrNull(60_000L) { deferred.await() } ?: false
+                        if (!allowed) LaptopAccessState.timeoutApproval()
+                        allowed
                     }
                 },
                 fingerprintProvider = { LaptopAccessState.fingerprint.value },
