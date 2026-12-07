@@ -107,6 +107,15 @@ class LaptopApiTest {
     }
 
     @Test
+    fun webPagesAreNotBlockedByTheSessionGuard() {
+        // The browser asks for "/" first: the API must stay out of the way so the static
+        // handler can serve the app shell instead of returning 401 JSON.
+        assertNull(api.handle(HttpRequest("GET", "/", emptyMap(), ByteArray(0)), "192.168.1.9"))
+        assertNull(api.handle(HttpRequest("GET", "/assets/index.js", emptyMap(), ByteArray(0)), "192.168.1.9"))
+        assertNull(api.handle(HttpRequest("GET", "/pair", emptyMap(), ByteArray(0)), "192.168.1.9"))
+    }
+
+    @Test
     fun mutationsRequireCsrf() {
         val s = session()
         assertEquals(403, mutate("POST", "/bookmarks", "{\"url\":\"https://a.b\"}", s.token)!!.status)

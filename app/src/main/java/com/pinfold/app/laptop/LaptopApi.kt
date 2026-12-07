@@ -102,6 +102,12 @@ class LaptopApi(
             return handlePin(request, clientIp)
         }
 
+        // Only API and auth routes live behind the session. Everything else (the app shell,
+        // its assets, the pairing page) is served by the static handler, so it must not be
+        // answered with 401 before the browser can even load the page.
+        val isApiRoute = path.startsWith("/api/") || path.startsWith("/auth/")
+        if (!isApiRoute) return null
+
         val session = store.get(LaptopSecurity.parseCookies(request.headers["cookie"])["SID"])
             ?: return json(401, "{\"error\":\"unauthorized\"}")
 
