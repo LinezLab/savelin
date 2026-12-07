@@ -21,7 +21,7 @@ class LaptopCertDerTest {
         assertTrue(cert.subjectX500Principal.name.contains("CN=savelin.local"))
         assertTrue(cert.sigAlgName.contains("ECDSA", ignoreCase = true))
         // Browsers reject certificates without a subjectAltName, so it must be present.
-        val names = cert.subjectAlternativeNames.orEmpty().flatten()
+        val names = (cert.subjectAlternativeNames ?: emptyList()).flatten().map { it.toString() }
         assertTrue("SAN missing: $names", names.any { it.contains("savelin.local") })
         assertTrue("SAN missing: $names", names.any { it.contains("192.168.43.1") })
     }
