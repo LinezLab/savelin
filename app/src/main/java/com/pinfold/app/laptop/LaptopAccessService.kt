@@ -115,9 +115,9 @@ class LaptopAccessService : Service() {
                 },
                 onAction = { action, ip -> LaptopAccessState.log(action, ip) },
             )
-            server = LanServer(this, cert.sslContext, api) { status ->
+            server = LanServer(this, cert.sslContext, api, onStatus = { status ->
                 scope.launch { updateNotification(status) }
-            }
+            }, onLog = { line -> LaptopAccessState.log(line, "") })
             val port = runCatching { server!!.start(settings.laptopPort) }
                 .getOrElse { server!!.start(0) }
             LaptopAccessState.setRunning(true)

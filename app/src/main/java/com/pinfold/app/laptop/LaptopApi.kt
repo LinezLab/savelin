@@ -88,6 +88,13 @@ class LaptopApi(
         if (path == "/api/v1/info" && request.method == "GET") {
             return json(200, json.encodeToString(InfoDto(fingerprintProvider(), portProvider(), "running")))
         }
+        if (path == "/health" && request.method == "GET") {
+            return LanHttp.bytes(200, "text/plain; charset=utf-8", "ok".toByteArray())
+        }
+        if (path == "/pair") {
+            // Served by the static handler as a script-free pairing form.
+            return null
+        }
         if (request.method == "OPTIONS") {
             return LanHttp.bytes(204, "text/plain", ByteArray(0), mapOf("Allow" to "GET, POST, PATCH, DELETE, HEAD, OPTIONS"))
         }
@@ -131,7 +138,15 @@ class LaptopApi(
     private fun handlePin(request: HttpRequest, clientIp: String): HttpResponse {
         if (!store.allowPinAttempt(clientIp)) return json(429, "{\"error\":\"locked\"}")
         val body = String(request.body, Charsets.UTF_8)
-        val supplied = runCatching { json.decodeFromString<PinRequest>(body).pin }.getOrDefault("")
+        // Accept both the JSON used by the web app and a plain form post from the fallback page.
+        val supplied = if (body.trimStart().startsWith("{")) {
+            runCatching { json.decodeFromString<PinRequest>(body).pin }.getOrDefault("")
+        } else {
+            body.split('&').firstOrNull { it.startsWith("pin=") }
+                ?.substringAfter('=')
+                ?.let { java.net.URLDecoder.decode(it, "UTF-8") }
+                .orEmpty()
+        }
         if (!LaptopSecurity.constantTimeEquals(supplied, pinProvider())) {
             val locked = store.recordPinFailure(clientIp)
             return json(if (locked) 429 else 401, "{\"error\":\"invalid_pin\"}")
@@ -141,12 +156,23 @@ class LaptopApi(
         store.clearPinFailures(clientIp)
         val session = store.create(clientIp, ua)
         onAction("pair", clientIp)
+        if (isFormPost(request)) {
+            return LanHttp.bytes(
+                200, "text/html; charset=utf-8",
+                ("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Sonil</title></head>" +
+                    "<body><h1>Paired</h1><p>Open <a href=\"/\">your library</a>.</p></body></html>").toByteArray(),
+                mapOf("Set-Cookie" to LaptopSecurity.sessionCookie(session.token)),
+            )
+        }
         return LanHttp.bytes(
             200, "application/json",
             json.encodeToString(SessionDto(session.csrf)).toByteArray(),
             mapOf("Set-Cookie" to LaptopSecurity.sessionCookie(session.token)),
         )
     }
+
+    private fun isFormPost(request: HttpRequest): Boolean =
+        request.headers["content-type"]?.contains("application/x-www-form-urlencoded", true) == true
 
     private fun addBookmark(request: HttpRequest, clientIp: String): HttpResponse {
         val body = String(request.body, Charsets.UTF_8)

@@ -13,6 +13,7 @@ import java.security.SecureRandom
 import java.security.Signature
 import java.security.cert.X509Certificate
 import java.security.spec.PKCS8EncodedKeySpec
+import java.security.spec.X509EncodedKeySpec
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -36,15 +37,22 @@ object LaptopCert {
     fun material(context: Context, hostnames: List<String>, addresses: List<String>, regenerate: Boolean = false): Material {
         val dir = File(context.filesDir, DIR).apply { mkdirs() }
         val keyFile = File(dir, "key.pk8")
+        val publicFile = File(dir, "key.pub")
         val certFile = File(dir, "cert.der")
-        if (regenerate || !keyFile.exists() || !certFile.exists()) {
-            val pair = generateKey()
-            val cert = generateCert(pair, hostnames, addresses)
-            keyFile.writeBytes(pair.private.encoded)
-            certFile.writeBytes(cert.encoded)
+        // The key pair is kept, but the certificate is always rebuilt: it must carry the current
+        // addresses as subjectAltName entries, and older installs may hold a certificate from
+        // a previous implementation that browsers refuse.
+        val pair = if (!regenerate && keyFile.exists() && publicFile.exists()) {
+            readKeyPair(keyFile.readBytes(), publicFile.readBytes())
+        } else {
+            generateKey().also {
+                keyFile.writeBytes(it.private.encoded)
+                publicFile.writeBytes(it.public.encoded)
+            }
         }
+        val cert = generateCert(pair, hostnames, addresses)
+        certFile.writeBytes(cert.encoded)
         val key = readPrivateKey(keyFile.readBytes())
-        val cert = readCertificate(certFile.readBytes())
 
         val ks = KeyStore.getInstance("PKCS12")
         ks.load(null, PASSWORD.toCharArray())
@@ -63,10 +71,10 @@ object LaptopCert {
         KeyPairGenerator.getInstance("EC").apply { initialize(256, SecureRandom()) }.generateKeyPair()
 
     private fun generateCert(pair: KeyPair, hostnames: List<String>, addresses: List<String>): X509Certificate =
-        readCertificate(buildCertificateDer(pair, hostnames.firstOrNull() ?: "savelin.local"))
+        readCertificate(buildCertificateDer(pair, hostnames.firstOrNull() ?: "savelin.local", addresses))
 
     /** Raw DER of a self-signed certificate; internal so the JVM tests can parse and verify it. */
-    internal fun buildCertificateDer(pair: KeyPair, commonName: String): ByteArray {
+    internal fun buildCertificateDer(pair: KeyPair, commonName: String, addresses: List<String> = emptyList()): ByteArray {
         val now = System.currentTimeMillis()
         val name = derName(commonName)
         val algId = derAlgorithmEcdsaSha256()
@@ -79,6 +87,7 @@ object LaptopCert {
             derValidity(now - 60_000, now + VALID_MS),
             name,
             pair.public.encoded, // SubjectPublicKeyInfo (already DER)
+            derExtensions(derSubjectAltName(commonName, addresses)),
         )
         val signature = Signature.getInstance("SHA256withECDSA").run {
             initSign(pair.private)
@@ -88,8 +97,33 @@ object LaptopCert {
         return derSequence(tbs, algId, derBitString(signature))
     }
 
+    /** [3] extensions wrapper. */
+    private fun derExtensions(extensions: ByteArray) = der(0xA3, extensions)
+
+    /** SEQUENCE of Extension; subjectAltName OID 2.5.29.17 = 55 1D 11. */
+    private fun derSubjectAltName(commonName: String, addresses: List<String>): ByteArray {
+        val names = ArrayList<ByteArray>()
+        names += der(0x82, commonName.toByteArray(Charsets.US_ASCII)) // dNSName
+        addresses.mapNotNull { it.trim().takeIf { v -> v.matches(Regex("\\d+\\.\\d+\\.\\d+\\.\\d+")) } }
+            .forEach { ip ->
+                val octets = ip.split('.').map { it.toInt() }
+                names += der(0x87, ByteArray(octets.size) { octets[it].toByte() }) // iPAddress
+            }
+        val generalNames = derSequence(names.fold(ByteArray(0)) { acc, n -> acc + n })
+        val extension = derSequence(derOid(0x55, 0x1D, 0x11), der(0x04, generalNames))
+        return derSequence(extension)
+    }
+
     private fun readPrivateKey(bytes: ByteArray): java.security.PrivateKey =
         KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(bytes))
+
+    /** Rebuilds the key pair from the stored private key and public key. */
+    private fun readKeyPair(privateBytes: ByteArray, publicBytes: ByteArray): KeyPair {
+        val factory = KeyFactory.getInstance("EC")
+        val private = factory.generatePrivate(PKCS8EncodedKeySpec(privateBytes))
+        val public = factory.generatePublic(X509EncodedKeySpec(publicBytes))
+        return KeyPair(public, private)
+    }
 
     private fun readCertificate(bytes: ByteArray): X509Certificate =
         java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(bytes.inputStream()) as X509Certificate

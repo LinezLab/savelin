@@ -36,6 +36,7 @@ class LanServer(
     private val sslContext: SSLContext,
     private val api: ApiHandler,
     private val onStatus: (String) -> Unit = {},
+    private val onLog: (String) -> Unit = {},
 ) {
     private val running = AtomicBoolean(false)
     private val requestPool = Executors.newFixedThreadPool(8)
@@ -95,6 +96,10 @@ class LanServer(
                 }
                 headOnly = request.method == "HEAD"
                 val response = api.handle(request, remote)?.let { secure(it) } ?: staticResponse(request)
+                // Log page requests (not every static asset) so the phone shows what the browser asked for.
+                if (!request.target.startsWith("/assets/")) {
+                    onLog("${request.method} ${request.target} -> ${response.status}")
+                }
                 LanHttp.write(client.getOutputStream(), response, headOnly)
             } catch (e: Exception) {
                 try {
@@ -122,10 +127,16 @@ class LanServer(
             return LanHttp.json(405, "{\"error\":\"method_not_allowed\"}", mapOf("Allow" to "GET, HEAD"))
         }
         val path = LanHttp.assetPath(request.target) ?: return LanHttp.json(403, "{\"error\":\"forbidden\"}")
-        val assetName = "web/$path"
-        val data = try {
-            context.assets.open(assetName).use { it.readBytes() }
-        } catch (_: Exception) {
+        if (path == "pair") return pairPage(request)
+        // The bundle may be packaged either directly in assets/web or one level deeper;
+        // try both before giving up.
+        val data = readAsset(path) ?: readAsset("dist/$path")
+        if (data == null) {
+            // Unknown page paths still belong to the single-page app.
+            val shell = readAsset("index.html")
+            if (shell != null && request.headers["accept"]?.contains("text/html", true) == true) {
+                return shellResponse(shell, request)
+            }
             return LanHttp.json(404, "{\"error\":\"not_found\"}")
         }
         val cache = if (path == "index.html") "no-store" else "public, max-age=86400"
@@ -136,6 +147,58 @@ class LanServer(
             data,
             mapOf(
                 "Cache-Control" to cache,
+                "Content-Security-Policy" to csp,
+                "Referrer-Policy" to "no-referrer",
+                "X-Content-Type-Options" to "nosniff",
+                "X-Frame-Options" to "DENY",
+            ),
+        )
+    }
+
+    /** Script-free pairing page: a plain form that posts the PIN, for when the bundle cannot boot. */
+    private fun pairPage(request: HttpRequest): HttpResponse {
+        val html = """
+            <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Sonil — pair</title></head><body>
+            <h1>Sonil</h1>
+            <p>Enter the 6-digit PIN shown on your phone.</p>
+            <form method="post" action="/auth/pin">
+            <input name="pin" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required>
+            <button type="submit">Connect</button>
+            </form>
+            <p><a href="/">Open the library</a></p>
+            </body></html>
+        """.trimIndent().toByteArray()
+        return LanHttp.bytes(
+            200,
+            "text/html; charset=utf-8",
+            if (request.method == "HEAD") ByteArray(0) else html,
+            mapOf(
+                "Cache-Control" to "no-store",
+                "Content-Security-Policy" to "default-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+                "Referrer-Policy" to "no-referrer",
+                "X-Content-Type-Options" to "nosniff",
+                "X-Frame-Options" to "DENY",
+            ),
+        )
+    }
+
+    private fun readAsset(path: String): ByteArray? = try {
+        context.assets.open("web/$path").use { it.readBytes() }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** The shell is always served with a permissive script policy so the app bundle can boot. */
+    private fun shellResponse(data: ByteArray, request: HttpRequest): HttpResponse {
+        val csp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+        return LanHttp.bytes(
+            200,
+            "text/html; charset=utf-8",
+            if (request.method == "HEAD") ByteArray(0) else data,
+            mapOf(
+                "Cache-Control" to "no-store",
                 "Content-Security-Policy" to csp,
                 "Referrer-Policy" to "no-referrer",
                 "X-Content-Type-Options" to "nosniff",

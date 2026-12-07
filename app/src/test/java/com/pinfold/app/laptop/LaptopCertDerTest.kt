@@ -11,7 +11,7 @@ class LaptopCertDerTest {
     @Test
     fun buildsValidSelfSignedEcCertificate() {
         val pair = KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
-        val der = LaptopCert.buildCertificateDer(pair, "savelin.local")
+        val der = LaptopCert.buildCertificateDer(pair, "savelin.local", listOf("192.168.43.1"))
         val cert = CertificateFactory.getInstance("X.509")
             .generateCertificate(der.inputStream()) as X509Certificate
 
@@ -20,5 +20,9 @@ class LaptopCertDerTest {
         assertEquals(pair.public, cert.publicKey)
         assertTrue(cert.subjectX500Principal.name.contains("CN=savelin.local"))
         assertTrue(cert.sigAlgName.contains("ECDSA", ignoreCase = true))
+        // Browsers reject certificates without a subjectAltName, so it must be present.
+        val names = cert.subjectAlternativeNames.orEmpty().flatten()
+        assertTrue("SAN missing: $names", names.any { it.contains("savelin.local") })
+        assertTrue("SAN missing: $names", names.any { it.contains("192.168.43.1") })
     }
 }
