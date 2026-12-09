@@ -17,6 +17,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core-crypto"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.android)

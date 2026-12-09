@@ -39,11 +39,22 @@ abstract class PinfoldDatabase : RoomDatabase() {
         private var instance: PinfoldDatabase? = null
 
         fun get(context: Context): PinfoldDatabase = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(
-                context.applicationContext,
-                PinfoldDatabase::class.java,
-                "pinfold.db",
-            ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+            instance ?: run {
+                DatabaseEncryption.ensure(context.applicationContext)
+                Room.databaseBuilder(
+                    context.applicationContext,
+                    PinfoldDatabase::class.java,
+                    "pinfold.db",
+                )
+                    .openHelperFactory(
+                        net.zetetic.database.sqlcipher.SupportOpenHelperFactory(
+                            com.pinfold.app.crypto.AtRest.subkey(com.pinfold.app.crypto.AtRest.Purpose.DB),
+                        ),
+                    )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { instance = it }
+            }
         }
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {

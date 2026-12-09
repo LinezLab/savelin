@@ -67,6 +67,7 @@ dependencies {
     implementation(project(":core-ui-glass"))
     implementation(project(":core-data"))
     implementation(project(":core-network"))
+    implementation(project(":core-crypto"))
     implementation(project(":sync"))
     implementation(libs.kyant.shapes)
     implementation(platform(libs.androidx.compose.bom))
