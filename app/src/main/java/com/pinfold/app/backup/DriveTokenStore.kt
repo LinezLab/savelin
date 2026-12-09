@@ -22,13 +22,17 @@ object DriveTokenStore {
 
     private fun file(context: Context) = File(context.filesDir, "keys/drive-token.bin")
 
-    fun save(context: Context, token: String, expiresAt: Long) {
-        if (!AtRest.isReady()) return
-        val plain = json.encodeToString(DriveToken(token, expiresAt)).toByteArray(Charsets.UTF_8)
-        FileCipher.writeAtomically(
-            file(context),
-            Crypto.seal(AtRest.subkey(AtRest.Purpose.WORK), plain, AAD.toByteArray(Charsets.UTF_8)),
-        )
+    /** Returns false when secure storage is unavailable, so the UI does not claim a saved session. */
+    fun save(context: Context, token: String, expiresAt: Long): Boolean {
+        if (!AtRest.isReady()) return false
+        return runCatching {
+            val plain = json.encodeToString(DriveToken(token, expiresAt)).toByteArray(Charsets.UTF_8)
+            FileCipher.writeAtomically(
+                file(context),
+                Crypto.seal(AtRest.subkey(AtRest.Purpose.WORK), plain, AAD.toByteArray(Charsets.UTF_8)),
+            )
+            true
+        }.getOrDefault(false)
     }
 
     fun load(context: Context): DriveToken? = runCatching {

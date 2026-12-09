@@ -103,7 +103,27 @@ All persistent app data is encrypted on device with a hardware-backed key:
 
 #### Drive OAuth setup
 
-Sign-in uses an Android OAuth client, so no client id is stored in the app. In the Google Cloud console, create or select a project, enable the **Google Drive API**, configure the OAuth consent screen with the `https://www.googleapis.com/auth/drive.appdata` scope, and create an **Android** OAuth client with package name `com.pinfold.app` and the release signing SHA-1. CI prints the release SHA-1 with `keytool -list -v`, and the app shows the sign-in error code: `10` means the package/SHA-1 pair is not registered, `403` means the Drive API or the scope is not enabled for the project, and `12501` means the user cancelled.
+Sign-in uses an **Android** OAuth client, so no client id is stored in the app. Google matches the client by package name plus the SHA-1 of the certificate that signed the installed APK, so every signing key you install must be registered:
+
+1. In the Google Cloud console, create or select a project and enable the **Google Drive API** (APIs & Services -> Library).
+2. Configure the **OAuth consent screen**: add the scope `https://www.googleapis.com/auth/drive.appdata`. While the app is in *Testing*, add every Google account that will sign in as a **test user**; otherwise sign-in is blocked at the consent step.
+3. Create an **Android** OAuth client (Credentials -> Create credentials -> OAuth client ID -> Android) with package name `com.pinfold.app` and the SHA-1 of each signing key:
+   - release key: CI prints it in the "Print signing fingerprint" step (`keytool -list -v`);
+   - debug key: `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android`;
+   - Play-distributed builds: the Play App Signing certificate.
+4. In the app, open **Settings -> Google Drive backup**: the Drive card shows the running APK's package name and SHA-1 under **APK identity for OAuth** (tap to copy). Register exactly that pair. A rebuild signed with a different key needs its SHA-1 added to the OAuth client.
+5. If an old error persists, remove the app's Google account consent (Google account -> Security -> Third-party access) and sign in again.
+
+The Drive card reports the real status code the device returned:
+
+| Code | Meaning | Fix |
+|------|---------|-----|
+| `10` | Developer error: this APK's package name / SHA-1 is not a registered Android OAuth client | Add the SHA-1 shown in the app to the OAuth client |
+| `7` | No network connection | Reconnect and retry |
+| `403` | Drive API or the requested scope is not available to the project/account | Enable the Drive API, add the `drive.appdata` scope, add the account as a test user |
+| `12501`, `16` | The consent screen was cancelled | Tap Google Drive and approve |
+
+Drive backup and restore use only the `drive.appdata` scope: the app can see nothing outside its own hidden app-data folder.
 
 ## Install
 

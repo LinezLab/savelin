@@ -12,6 +12,17 @@ import java.time.OffsetDateTime
 
 data class DriveFile(val id: String, val name: String, val modifiedTime: Long)
 
+/**
+ * A Drive request failed. 401/403/404 carry the configuration hint the settings status row shows,
+ * so an OAuth project problem is not reported as a generic network error.
+ */
+fun driveHttpMessage(action: String, code: Int): String = when (code) {
+    401 -> "Drive $action failed: HTTP 401 - the token expired, sign in again"
+    403 -> "Drive $action failed: HTTP 403 - enable the Google Drive API and the drive.appdata scope for this OAuth project"
+    404 -> "Drive $action failed: HTTP 404 - the file no longer exists"
+    else -> "Drive $action failed: HTTP $code"
+}
+
 /** Minimal Drive v3 REST client for the app-data folder; no Google library is needed at runtime. */
 object DriveRest {
     private val client = OkHttpClient()
@@ -32,7 +43,7 @@ object DriveRest {
             .get()
             .build()
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("Drive returned HTTP ${response.code}")
+            if (!response.isSuccessful) error(driveHttpMessage("list", response.code))
             val body = response.body?.string().orEmpty()
             val files = JSONObject(body).optJSONArray("files") ?: return@use emptyList<DriveFile>()
             (0 until files.length()).mapNotNull { index ->
@@ -63,7 +74,7 @@ object DriveRest {
                 .build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    error("Drive upload returned HTTP ${response.code}")
+                    error(driveHttpMessage("upload", response.code))
                 }
             }
         }
@@ -77,7 +88,7 @@ object DriveRest {
                 .get()
                 .build()
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) error("Drive download returned HTTP ${response.code}")
+                if (!response.isSuccessful) error(driveHttpMessage("download", response.code))
                 response.body?.bytes() ?: error("Drive returned an empty body")
             }
         }
@@ -92,7 +103,7 @@ object DriveRest {
                 .build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful && response.code != 404) {
-                    error("Drive delete returned HTTP ${response.code}")
+                    error(driveHttpMessage("delete", response.code))
                 }
             }
         }

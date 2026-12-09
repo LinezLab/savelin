@@ -203,7 +203,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onDriveSignedIn(token: String, onStatus: (String) -> Unit) = viewModelScope.launch {
         val app = getApplication<Application>()
-        com.pinfold.app.backup.DriveTokenStore.save(app, token, System.currentTimeMillis() + 55L * 60 * 1000)
+        val expiresAt = System.currentTimeMillis() + 55L * 60 * 1000
+        val saved = withContext(Dispatchers.IO) {
+            com.pinfold.app.backup.DriveTokenStore.save(app, token, expiresAt)
+        }
+        if (!saved) {
+            val message = "Signed in, but the token could not be stored securely; Drive backup is unavailable"
+            settingsRepository.set("driveLastBackupStatus", message)
+            withContext(Dispatchers.Main) { onStatus(message) }
+            return@launch
+        }
         com.pinfold.app.backup.DriveBackupScheduler.schedule(app, settings.value.driveWifiOnly)
         com.pinfold.app.backup.DriveBackupScheduler.runNow(app, force = false, wifiOnly = settings.value.driveWifiOnly)
         settingsRepository.set("driveLastBackupStatus", "Signed in to Google Drive")

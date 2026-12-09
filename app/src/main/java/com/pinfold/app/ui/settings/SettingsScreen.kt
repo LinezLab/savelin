@@ -213,8 +213,14 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
 
         SettingsSection("GOOGLE DRIVE BACKUP") {
             SettingsCard {
-                val signIn = (context as? com.pinfold.app.sync.DriveSignInHost)?.driveSignIn
+                val host = context as? com.pinfold.app.sync.DriveSignInHost
+                val signIn = host?.driveSignIn
                 val currentToken = driveToken
+                val appId = remember(context) { com.pinfold.app.sync.DriveSignInDiagnostics.applicationId(context) }
+                val apkSha1 = remember(context) { com.pinfold.app.sync.DriveSignInDiagnostics.sha1(context) }
+                val (playAvailable, playDetail) = remember(context) {
+                    com.pinfold.app.sync.DriveSignInDiagnostics.playServices(context)
+                }
                 SettingsRow(
                     AppIcons.Drive,
                     Candy.Sky,
@@ -225,10 +231,10 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
                         else -> "Session expired - sign in again"
                     },
                 ) {
-                    if (signIn == null) {
-                        driveMessage = "Google Play services are needed for sign-in on this device"
-                    } else {
-                        signIn.signIn { result ->
+                    when {
+                        signIn == null -> driveMessage = "Sign-in is unavailable in this screen"
+                        !playAvailable -> driveMessage = "Google Play services: $playDetail"
+                        else -> signIn.signIn { result ->
                             when (result) {
                                 is com.pinfold.app.sync.SignInResult.Success -> {
                                     driveToken = com.pinfold.app.backup.DriveToken(
@@ -238,12 +244,30 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
                                     viewModel.onDriveSignedIn(result.token) { driveMessage = it }
                                 }
                                 is com.pinfold.app.sync.SignInResult.Cancelled ->
-                                    driveMessage = "Sign-in cancelled"
+                                    driveMessage = "Sign-in cancelled (code ${result.code})"
                                 is com.pinfold.app.sync.SignInResult.Failure ->
-                                    driveMessage = "Sign-in failed (${result.code}): ${result.message}"
+                                    driveMessage = result.message
                             }
                         }
                     }
+                }
+                SettingsRow(
+                    AppIcons.KeyRound,
+                    Candy.Grape,
+                    "APK identity for OAuth",
+                    "Tap to copy the package name and SHA-1",
+                ) {
+                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                        as? android.content.ClipboardManager
+                    clipboard?.setPrimaryClip(
+                        android.content.ClipData.newPlainText("Savelin OAuth identity", "$appId $apkSha1"),
+                    )
+                    driveMessage = "Copied $appId and the APK SHA-1"
+                }
+                Text("Package: $appId", style = MaterialTheme.typography.bodySmall, color = clear.onGlassSoft)
+                Text("APK SHA-1: $apkSha1", style = MaterialTheme.typography.bodySmall, color = clear.onGlassSoft)
+                if (!playAvailable) {
+                    Text("Google Play services: $playDetail", style = MaterialTheme.typography.bodySmall, color = clear.onGlassSoft)
                 }
                 if (currentToken != null) {
                     SettingsRow(AppIcons.Undo, Candy.Tomato, "Disconnect Google Drive") {
