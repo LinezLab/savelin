@@ -36,6 +36,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pinfold.app.crypto.AtRest
+import com.pinfold.app.crypto.RecoveryKey
 import com.pinfold.app.diagnostics.CrashReporter
 import com.pinfold.app.reminders.repeatMinutesFromSetting
 import com.pinfold.app.ui.components.AppIcons
@@ -43,6 +45,8 @@ import com.pinfold.app.ui.components.stableTopInsets
 import com.pinfold.app.ui.detail.rememberTextShimmerBrush
 import com.pinfold.app.ui.glass.Capsule
 import com.pinfold.app.ui.glass.GlassSlider
+import com.pinfold.app.ui.glass.GlassTextField
+import com.pinfold.app.ui.glass.SavelinGlassDialog
 import com.pinfold.app.ui.glass.GlassSettings
 import com.pinfold.app.ui.glass.MotionSettings
 import com.pinfold.app.ui.glass.theme.Candy
@@ -55,13 +59,26 @@ import kotlin.math.roundToInt
 fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val settings by viewModel.settings.collectAsState()
-    var importResult by remember { mutableStateOf<Int?>(null) }
+    val recoveryText = remember { AtRest.backupKey()?.let { RecoveryKey.encode(it) }.orEmpty() }
+    var backupMessage by remember { mutableStateOf("") }
+    var pendingExportPass by remember { mutableStateOf<CharArray?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
-        if (uri != null) viewModel.exportBackup(uri)
+        if (uri != null) viewModel.exportBackup(uri, pendingExportPass)
     }
+    var importUri by remember { mutableStateOf<Uri?>(null) }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        if (uri != null) viewModel.importBackup(uri) { importResult = it }
+        if (uri != null) {
+            importUri = uri
+            importPass = ""
+            importLegacy = false
+        }
     }
+    var exportOpen by remember { mutableStateOf(false) }
+    var exportPass by remember { mutableStateOf("") }
+    var exportPlain by remember { mutableStateOf(false) }
+    var exportPlainConfirmed by remember { mutableStateOf(false) }
+    var importPass by remember { mutableStateOf("") }
+    var importLegacy by remember { mutableStateOf(false) }
     val glass = GlassSettings.style
     val motion = MotionSettings.style
 
@@ -175,10 +192,17 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
 
         SettingsSection("DATA") {
             SettingsCard {
-                SettingsRow(AppIcons.Export, Candy.Sky, "Backup and export") { exportLauncher.launch("sonil-backup.zip") }
+                SettingsRow(AppIcons.Export, Candy.Sky, "Backup and export", "Encrypted with a passphrase") {
+                    exportPass = recoveryText
+                    exportPlain = false
+                    exportPlainConfirmed = false
+                    exportOpen = true
+                }
                 SettingsRow(AppIcons.Import, Candy.Mint, "Import") { importLauncher.launch("application/zip") }
                 SettingsRow(AppIcons.Open, Candy.Tangerine, "Laptop access", "Serve your library over the local network") { viewModel.openLaptopAccess() }
-                importResult?.let { Text("Imported $it new bookmarks", color = com.pinfold.app.ui.glass.theme.clear.ink) }
+                if (backupMessage.isNotBlank()) {
+                    Text(backupMessage, color = com.pinfold.app.ui.glass.theme.clear.ink)
+                }
             }
         }
 
@@ -202,6 +226,84 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
                 SettingsRow(AppIcons.Licences, Candy.Sky, "Open source licences")
                 SettingsRow(AppIcons.Lock, Candy.Mint, "Privacy promises")
                 SettingsRow(AppIcons.Info, Candy.Grape, "Version", CrashReporter.appVersionLabel(context))
+            }
+        }
+    }
+
+    if (exportOpen) {
+        SavelinGlassDialog(
+            onDismiss = { exportOpen = false },
+            title = "Backup and export",
+            confirm = if (exportPlain) "Export without encryption" else "Encrypt and export",
+            confirmEnabled = if (exportPlain) exportPlainConfirmed else exportPass.isNotBlank(),
+            onConfirm = {
+                pendingExportPass = if (exportPlain) null else exportPass.toCharArray()
+                exportOpen = false
+                exportLauncher.launch("sonil-backup.zip")
+            },
+            dismiss = "Cancel",
+        ) {
+            Text(
+                "Your backup is encrypted with this passphrase. The recovery key is prefilled when one exists.",
+                color = com.pinfold.app.ui.glass.theme.clear.inkSoft,
+            )
+            GlassTextField(
+                value = exportPass,
+                onValueChange = { exportPass = it },
+                placeholder = "Passphrase or recovery key",
+                password = true,
+            )
+            SettingsRow(AppIcons.Warning, Candy.Tangerine, "Save without encryption", trailing = {
+                GlassSwitch(exportPlain) {
+                    exportPlain = it
+                    exportPlainConfirmed = false
+                }
+            })
+            if (exportPlain) {
+                Text(
+                    "Anyone who gets this file can read your links and images. Only do this for a trusted destination.",
+                    color = Candy.Tomato,
+                )
+                SettingsRow(AppIcons.Warning, Candy.Tomato, "I understand the risk", trailing = {
+                    GlassSwitch(exportPlainConfirmed) { exportPlainConfirmed = it }
+                })
+            }
+        }
+    }
+
+    importUri?.let { uri ->
+        SavelinGlassDialog(
+            onDismiss = { importUri = null },
+            title = "Import backup",
+            confirm = "Import",
+            onConfirm = {
+                viewModel.importBackup(
+                    uri,
+                    importPass.takeIf { it.isNotBlank() }?.toCharArray(),
+                    importLegacy,
+                ) { message -> backupMessage = message }
+                importUri = null
+            },
+            dismiss = "Cancel",
+        ) {
+            Text(
+                "Enter the backup passphrase or recovery key. Leave it empty only for an old unencrypted backup.",
+                color = com.pinfold.app.ui.glass.theme.clear.inkSoft,
+            )
+            GlassTextField(
+                value = importPass,
+                onValueChange = { importPass = it },
+                placeholder = "Passphrase or recovery key",
+                password = true,
+            )
+            SettingsRow(AppIcons.Warning, Candy.Tangerine, "Old unencrypted backup", trailing = {
+                GlassSwitch(importLegacy) { importLegacy = it }
+            })
+            if (importLegacy) {
+                Text(
+                    "An unencrypted backup is not authenticated. Only import a file you created yourself.",
+                    color = Candy.Tomato,
+                )
             }
         }
     }

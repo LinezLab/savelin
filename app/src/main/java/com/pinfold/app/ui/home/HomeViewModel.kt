@@ -164,17 +164,41 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun setHideDetailsOnLockScreen(value: Boolean) = viewModelScope.launch { settingsRepository.setHideDetailsOnLockScreen(value) }
     fun setEnableClipboardChip(value: Boolean) = viewModelScope.launch { settingsRepository.setEnableClipboardChip(value) }
 
-    fun exportBackup(target: Uri) = viewModelScope.launch(Dispatchers.IO) {
+    fun exportBackup(target: Uri, passphrase: CharArray?) = viewModelScope.launch(Dispatchers.IO) {
         val context = getApplication<Application>()
-        val source = com.pinfold.app.backup.BackupManager(context, settingsRepository).export()
-        context.contentResolver.openInputStream(source)?.use { input ->
-            context.contentResolver.openOutputStream(target)?.use { output -> input.copyTo(output) }
+        runCatching {
+            context.contentResolver.openOutputStream(target)?.use { output ->
+                com.pinfold.app.backup.BackupManager(context, settingsRepository)
+                    .export(passphrase, output)
+                    .getOrThrow()
+            } ?: error("Could not open the selected file")
         }
     }
 
-    fun importBackup(source: Uri, onResult: (Int) -> Unit) = viewModelScope.launch(Dispatchers.IO) {
-        val added = com.pinfold.app.backup.BackupManager(getApplication(), settingsRepository).import(source)
-        withContext(Dispatchers.Main) { onResult(added) }
+    fun importBackup(
+        source: Uri,
+        passphrase: CharArray?,
+        allowLegacy: Boolean,
+        onResult: (String) -> Unit,
+    ) = viewModelScope.launch(Dispatchers.IO) {
+        val context = getApplication<Application>()
+        val outcome = runCatching {
+            context.contentResolver.openInputStream(source)?.use { input ->
+                com.pinfold.app.backup.BackupManager(context, settingsRepository)
+                    .import(input, passphrase, allowLegacy)
+            } ?: com.pinfold.app.backup.ImportOutcome.Failure("Could not open the selected file")
+        }.getOrElse {
+            com.pinfold.app.backup.ImportOutcome.Failure(it.message ?: "Import failed")
+        }
+        val message = when (outcome) {
+            is com.pinfold.app.backup.ImportOutcome.Success -> "Imported ${outcome.added} new bookmarks"
+            com.pinfold.app.backup.ImportOutcome.PassphraseRequired -> "This backup is encrypted. Enter its passphrase."
+            com.pinfold.app.backup.ImportOutcome.WrongPassphrase -> "Wrong passphrase. Nothing was imported."
+            com.pinfold.app.backup.ImportOutcome.LegacyNeedsConfirmation ->
+                "This is an old unencrypted backup. Confirm that you trust it to import it."
+            is com.pinfold.app.backup.ImportOutcome.Failure -> outcome.message
+        }
+        withContext(Dispatchers.Main) { onResult(message) }
     }
 
     fun saveLink(raw: String, isPrivate: Boolean = settings.value.saveLinksPrivateByDefault) {
