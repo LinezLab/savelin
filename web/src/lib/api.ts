@@ -81,6 +81,16 @@ export async function pair(pin: string): Promise<boolean> {
   } catch { return false }
 }
 
+/** Asks the phone for access; the phone user approves with device unlock. */
+export async function pairWithDevice(): Promise<boolean> {
+  try {
+    const r = await fetch('/auth/pair', { method: 'POST', credentials: 'same-origin' })
+    if (!r.ok) return false
+    await fetchCsrf()
+    return true
+  } catch { return false }
+}
+
 export async function fetchBookmarks(params: Record<string, string> = {}): Promise<Bookmark[]> {
   const q = new URLSearchParams(params).toString()
   return request<Bookmark[]>(`/bookmarks${q ? `?${q}` : ''}`)

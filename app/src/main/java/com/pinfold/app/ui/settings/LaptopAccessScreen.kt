@@ -16,14 +16,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.pinfold.app.laptop.LaptopAccessService
 import com.pinfold.app.laptop.LaptopAccessState
 import com.pinfold.app.ui.components.AppIcons
 import com.pinfold.app.ui.glass.GlassPill
-import com.pinfold.app.ui.glass.SavelinGlassDialog
 import com.pinfold.app.ui.glass.theme.Candy
 import com.pinfold.app.ui.glass.theme.clear
 import com.pinfold.app.ui.home.HomeViewModel
@@ -32,10 +30,8 @@ import com.pinfold.app.ui.home.HomeViewModel
 fun LaptopAccessScreen(viewModel: HomeViewModel) {
     val context = LocalContext.current
     val running by LaptopAccessState.running.collectAsState()
-    val pin by LaptopAccessState.pin.collectAsState()
     val fingerprint by LaptopAccessState.fingerprint.collectAsState()
     val addresses by LaptopAccessState.addresses.collectAsState()
-    val pending by LaptopAccessState.pendingApproval.collectAsState()
     val activity by LaptopAccessState.activity.collectAsState()
     val lastError by LaptopAccessState.lastError.collectAsState()
     val settings by viewModel.settings.collectAsState()
@@ -61,7 +57,6 @@ fun LaptopAccessScreen(viewModel: HomeViewModel) {
                             }
                         }
                     }
-                    Text("PIN: $pin", color = clear.onGlass, fontWeight = FontWeight.Bold)
                     Text("Certificate: ${fingerprint.take(16)}…", color = clear.onGlassSoft)
                 }
             }
@@ -73,19 +68,6 @@ fun LaptopAccessScreen(viewModel: HomeViewModel) {
                     Text("${entry.action} · ${entry.clientIp}", color = clear.onGlassSoft)
                 }
             }
-        }
-    }
-
-    pending?.let { request ->
-        SavelinGlassDialog(
-            onDismiss = { LaptopAccessState.resolveApproval(false) },
-            title = "Allow this browser?",
-            confirm = "Allow",
-            onConfirm = { LaptopAccessState.resolveApproval(true) },
-            dismiss = "Deny",
-        ) {
-            Text("${request.userAgent}", color = clear.onGlassSoft)
-            Text("${request.clientIp}", color = clear.onGlassSoft)
         }
     }
 }

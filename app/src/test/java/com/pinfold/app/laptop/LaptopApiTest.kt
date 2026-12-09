@@ -85,6 +85,22 @@ class LaptopApiTest {
     }
 
     @Test
+    fun deviceUnlockPairingNeedsNoPin() {
+        val r = mutate("POST", "/auth/pair", "")
+        assertNotNull(r)
+        assertEquals(200, r!!.status)
+        assertTrue(r.headers["Set-Cookie"].orEmpty().startsWith("SID="))
+    }
+
+    @Test
+    fun deviceUnlockDenialCreatesNoSession() {
+        approved = false
+        val r = mutate("POST", "/auth/pair", "")
+        assertEquals(403, r!!.status)
+        assertEquals(0, store.all().size)
+    }
+
+    @Test
     fun wrongPinDoesNotCreateSession() {
         val r = mutate("POST", "/auth/pin", "{\"pin\":\"000000\"}")
         assertEquals(401, r!!.status)

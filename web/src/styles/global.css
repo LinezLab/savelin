@@ -56,14 +56,16 @@ input, textarea, select { font: inherit; color: inherit; }
 
 .topbar {
   position: sticky; top: 0; z-index: 5;
-  background: var(--bg);
+  background: rgba(11, 11, 12, 0.62);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  backdrop-filter: blur(18px) saturate(1.35);
   border-bottom: 1px solid var(--line);
   padding: 12px 20px 0;
 }
 .topbar-row { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; }
 .brand { font-size: 22px; font-weight: 600; letter-spacing: -0.4px; margin-right: 8px; }
 .search-field {
-  flex: 1 1 220px; display: flex; align-items: center; gap: 8px;
+  flex: 0 1 360px; margin-inline: auto; display: flex; align-items: center; gap: 8px;
   border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px;
   color: var(--ink-soft);
 }
@@ -75,6 +77,15 @@ input, textarea, select { font: inherit; color: inherit; }
 }
 .icon-btn.ghost { border: none; }
 .text-btn { font-size: 14px; color: var(--ink-soft); padding: 8px; }
+
+.add-row {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 0 0 12px;
+}
+.add-input {
+  flex: 1 1 260px; padding: 10px 14px; border-radius: 999px; outline: none;
+  background: transparent; border: 1px solid var(--line); color: var(--ink); font-size: 14px;
+}
 
 .topbar-nav { display: flex; align-items: center; gap: 4px; overflow-x: auto; padding-bottom: 8px; }
 .nav-link {
@@ -129,7 +140,14 @@ input, textarea, select { font: inherit; color: inherit; }
 }
 .detail-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .detail-source { font-size: 13px; color: var(--ink-soft); }
-.detail-hero { width: 100%; height: auto; max-height: 42dvh; object-fit: contain; border-radius: 12px; }
+.detail-hero-box {
+  width: 100%; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 12px; background: #0b0b0c;
+}
+.detail-hero { width: 100%; height: 100%; object-fit: cover; display: block; }
+.detail-hero-fallback {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  font-size: 64px; font-weight: 600; color: var(--ink-soft); background: var(--surface);
+}
 .detail-description { margin-top: 12px; font-size: 14px; line-height: 1.55; color: var(--ink-soft); }
 .detail-caption { margin-top: 8px; font-size: 13px; color: var(--ink-soft); }
 .detail-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: 12px; color: var(--ink-soft); }
@@ -151,5 +169,7 @@ input, textarea, select { font: inherit; color: inherit; }
 @media (max-width: 640px) {
   .masonry { columns: 2 140px; padding: 10px 12px 32px; }
   .topbar { padding: 10px 12px 0; }
+  .topbar-row { flex-wrap: wrap; }
+  .search-field { order: 3; flex: 1 1 100%; margin-inline: 0; }
   .status { display: none; }
 }

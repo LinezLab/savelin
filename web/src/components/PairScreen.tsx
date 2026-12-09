@@ -1,27 +1,26 @@
 import { useState } from 'preact/hooks'
 import type { ServerInfo } from '../lib/api'
 
-interface Props { info: ServerInfo | null; onPaired: (pin: string) => Promise<boolean> }
+interface Props { info: ServerInfo | null; onApprove: () => Promise<boolean> }
 
-export function PairScreen({ info, onPaired }: Props) {
-  const [pin, setPin] = useState('')
-  const [error, setError] = useState('')
-  const submit = async () => {
-    const ok = await onPaired(pin)
-    if (!ok) setError('Wrong PIN or not approved on the phone.')
+export function PairScreen({ info, onApprove }: Props) {
+  const [state, setState] = useState<'idle' | 'waiting' | 'error'>('idle')
+  const approve = async () => {
+    setState('waiting')
+    const ok = await onApprove()
+    setState(ok ? 'idle' : 'error')
   }
   return (
     <div class="app-root">
-      <form class="pair-card" onSubmit={(e) => { e.preventDefault(); submit() }}>
+      <div class="pair-card">
         <h1>Sonil</h1>
-        <p class="status">Enter the 6-digit PIN shown on your phone.</p>
-        <input class="pin" inputMode="numeric" maxLength={6} value={pin}
-          onInput={(e) => setPin((e.target as HTMLInputElement).value)}
-          aria-label="Pairing PIN" autofocus />
-        {error && <p class="error">{error}</p>}
+        <p class="status">Approve this browser on your phone to continue.</p>
+        {state === 'waiting'
+          ? <p class="status">Waiting for approval… unlock your phone to allow it.</p>
+          : <button class="btn primary" onClick={approve}>Approve on phone</button>}
+        {state === 'error' && <p class="error">Not approved (or timed out). Try again.</p>}
         {info && <p class="fingerprint">Cert: {info.fingerprint.slice(0, 16)}…</p>}
-        <button class="btn primary" type="submit">Connect</button>
-      </form>
+      </div>
     </div>
   )
 }

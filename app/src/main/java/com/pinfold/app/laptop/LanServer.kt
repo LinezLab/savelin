@@ -52,7 +52,11 @@ class LanServer(
     fun start(port: Int = 8443): Int {
         if (running.get()) return boundPort
         val factory = sslContext.serverSocketFactory
-        val socket = factory.createServerSocket(port, 16, InetAddress.getByName("0.0.0.0")) as SSLServerSocket
+        // Bind manually so SO_REUSEADDR is set first: this keeps the same port across
+        // restarts (TIME_WAIT would otherwise force a new port) without weakening TLS.
+        val socket = factory.createServerSocket() as SSLServerSocket
+        socket.reuseAddress = true
+        socket.bind(java.net.InetSocketAddress(InetAddress.getByName("0.0.0.0"), port), 16)
         socket.enabledProtocols = arrayOf("TLSv1.3", "TLSv1.2").filter { it in socket.supportedProtocols }.toTypedArray()
         socket.soTimeout = 0
         serverSocket = socket
@@ -162,10 +166,9 @@ class LanServer(
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <title>Sonil — pair</title></head><body>
             <h1>Sonil</h1>
-            <p>Enter the 6-digit PIN shown on your phone.</p>
-            <form method="post" action="/auth/pin">
-            <input name="pin" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required>
-            <button type="submit">Connect</button>
+            <p>Approve this browser on your phone to continue.</p>
+            <form method="post" action="/auth/pair">
+            <button type="submit">Request access</button>
             </form>
             <p><a href="/">Open the library</a></p>
             </body></html>

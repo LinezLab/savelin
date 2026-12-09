@@ -118,8 +118,11 @@ class LaptopAccessService : Service() {
             server = LanServer(this, cert.sslContext, api, onStatus = { status ->
                 scope.launch { updateNotification(status) }
             }, onLog = { line -> LaptopAccessState.log(line, "") })
-            val port = runCatching { server!!.start(settings.laptopPort) }
-                .getOrElse { server!!.start(0) }
+            // Keep the configured port stable; only a transient TIME_WAIT gets one retry.
+            val port = runCatching { server!!.start(settings.laptopPort) }.getOrElse {
+                Thread.sleep(500)
+                server!!.start(settings.laptopPort)
+            }
             LaptopAccessState.setRunning(true)
             LaptopAccessState.setAddresses(localIps().map { "https://$it:$port" })
             updateNotification("Running")

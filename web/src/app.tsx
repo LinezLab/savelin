@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
-import { APP_NAME, fetchInfo, pair, restoreSession, fetchBookmarks, fetchSettings, addLink, logout } from './lib/api'
+import { APP_NAME, fetchInfo, pairWithDevice, restoreSession, fetchBookmarks, fetchSettings, addLink, logout } from './lib/api'
 import type { Bookmark, ServerInfo } from './lib/api'
 import { Grid } from './components/Grid'
 import { Details } from './components/Details'
@@ -87,8 +87,8 @@ export function App() {
   }
 
   if (!paired) {
-    return <PairScreen info={info} onPaired={async (pin) => {
-      const ok = await pair(pin)
+    return <PairScreen info={info} onApprove={async () => {
+      const ok = await pairWithDevice()
       if (ok) { setPaired(true); refresh() }
       return ok
     }} />
@@ -105,7 +105,7 @@ export function App() {
           importantOnly={importantOnly} status={status} searchRef={searchRef}
           onQuery={setQuery} onView={setView} onGrid={setGrid} onSort={setSort}
           onImportant={() => setImportantOnly(!importantOnly)}
-          onAdd={(url) => addLink(url).then(refresh)}
+          onAdd={(url, isPrivate) => addLink(url, isPrivate).then(refresh)}
           onLogout={() => logout().then(() => { setPaired(false); location.reload() })}
         />
         <Grid items={sorted} grid={grid} onSelect={setSelected} />

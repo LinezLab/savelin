@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pinfold.app.diagnostics.CrashReporter
 import com.pinfold.app.diagnostics.DiagnosticsLog
+import com.pinfold.app.laptop.LaptopApprovalHost
 import kotlinx.coroutines.flow.first
 import com.pinfold.app.ui.glass.LocalGlassOverlayHost
 import com.pinfold.app.ui.glass.SavelinGlassDialog
@@ -465,6 +466,7 @@ fun App(
                     }
                 }
                 CrashReportNotice()
+                LaptopApprovalHost()
             }
         },
         chrome = {

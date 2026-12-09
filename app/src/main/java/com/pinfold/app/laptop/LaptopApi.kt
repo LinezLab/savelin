@@ -101,6 +101,9 @@ class LaptopApi(
         if (path == "/auth/pin" && request.method == "POST") {
             return handlePin(request, clientIp)
         }
+        if (path == "/auth/pair" && request.method == "POST") {
+            return handlePair(request, clientIp)
+        }
 
         // Only API and auth routes live behind the session. The app shell and its assets are
         // served by the static handler, so they must not be answered with 401 before the
@@ -156,6 +159,19 @@ class LaptopApi(
             val locked = store.recordPinFailure(clientIp)
             return json(if (locked) 429 else 401, "{\"error\":\"invalid_pin\"}")
         }
+        return completePairing(request, clientIp)
+    }
+
+    /**
+     * Device-unlock pairing: the browser asks to connect and the phone user approves with the
+     * device's own biometric/credential prompt, so no PIN has to be read and retyped.
+     */
+    private fun handlePair(request: HttpRequest, clientIp: String): HttpResponse {
+        if (!store.allowPinAttempt(clientIp)) return json(429, "{\"error\":\"locked\"}")
+        return completePairing(request, clientIp)
+    }
+
+    private fun completePairing(request: HttpRequest, clientIp: String): HttpResponse {
         val ua = request.headers["user-agent"] ?: "browser"
         if (!approval(clientIp, ua)) return json(403, "{\"error\":\"denied\"}")
         store.clearPinFailures(clientIp)

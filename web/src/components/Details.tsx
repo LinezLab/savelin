@@ -36,9 +36,11 @@ export function Details({ item, onClose, onChanged }: Props) {
           <button class="icon-btn ghost" onClick={onClose} aria-label="Close details"
             dangerouslySetInnerHTML={{ __html: icon('x', 18) }} />
         </div>
-        {item.imageWidth > 0 && (
-          <img class="detail-hero" src={`/images/${item.id}`} alt="" width={item.imageWidth} height={item.imageHeight} />
-        )}
+        <div class="detail-hero-box">
+          {item.imageWidth > 0
+            ? <img class="detail-hero" src={`/images/${item.id}`} alt="" width={item.imageWidth} height={item.imageHeight} />
+            : <div class="detail-hero-fallback">{(item.title || item.url).slice(0, 1).toUpperCase()}</div>}
+        </div>
         {item.description && <p class="detail-description">{item.description}</p>}
         {item.caption && <p class="detail-caption">{item.caption}</p>}
         <div class="detail-stats">
