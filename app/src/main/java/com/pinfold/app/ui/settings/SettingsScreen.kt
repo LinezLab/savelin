@@ -59,7 +59,7 @@ import kotlin.math.roundToInt
 fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val settings by viewModel.settings.collectAsState()
-    val recoveryText = remember { AtRest.backupKey()?.let { RecoveryKey.encode(it) }.orEmpty() }
+    var recoveryText by remember { mutableStateOf(AtRest.backupKey()?.let { RecoveryKey.encode(it) }.orEmpty()) }
     var backupMessage by remember { mutableStateOf("") }
     var pendingExportPass by remember { mutableStateOf<CharArray?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
@@ -79,6 +79,11 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
     var exportPlainConfirmed by remember { mutableStateOf(false) }
     var importPass by remember { mutableStateOf("") }
     var importLegacy by remember { mutableStateOf(false) }
+    var driveMessage by remember { mutableStateOf("") }
+    var driveToken by remember { mutableStateOf(com.pinfold.app.backup.DriveTokenStore.load(context)) }
+    var recoveryOpen by remember { mutableStateOf(false) }
+    var restoreOpen by remember { mutableStateOf(false) }
+    var restoreKey by remember { mutableStateOf("") }
     val glass = GlassSettings.style
     val motion = MotionSettings.style
 
@@ -206,6 +211,90 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
             }
         }
 
+        SettingsSection("GOOGLE DRIVE BACKUP") {
+            SettingsCard {
+                val signIn = (context as? com.pinfold.app.sync.DriveSignInHost)?.driveSignIn
+                val currentToken = driveToken
+                SettingsRow(
+                    AppIcons.Drive,
+                    Candy.Sky,
+                    "Google Drive",
+                    when {
+                        currentToken == null -> "Not connected"
+                        currentToken.expiresAt > System.currentTimeMillis() -> "Connected"
+                        else -> "Session expired - sign in again"
+                    },
+                ) {
+                    if (signIn == null) {
+                        driveMessage = "Google Play services are needed for sign-in on this device"
+                    } else {
+                        signIn.signIn { result ->
+                            when (result) {
+                                is com.pinfold.app.sync.SignInResult.Success -> {
+                                    driveToken = com.pinfold.app.backup.DriveToken(
+                                        result.token,
+                                        System.currentTimeMillis() + 55L * 60 * 1000,
+                                    )
+                                    viewModel.onDriveSignedIn(result.token) { driveMessage = it }
+                                }
+                                is com.pinfold.app.sync.SignInResult.Cancelled ->
+                                    driveMessage = "Sign-in cancelled"
+                                is com.pinfold.app.sync.SignInResult.Failure ->
+                                    driveMessage = "Sign-in failed (${result.code}): ${result.message}"
+                            }
+                        }
+                    }
+                }
+                if (currentToken != null) {
+                    SettingsRow(AppIcons.Undo, Candy.Tomato, "Disconnect Google Drive") {
+                        viewModel.disconnectDrive()
+                        driveToken = null
+                        driveMessage = "Disconnected. Local data is untouched."
+                    }
+                }
+                SettingsRow(
+                    AppIcons.KeyRound,
+                    Candy.Grape,
+                    "Recovery key",
+                    if (recoveryText.isBlank()) "Not created yet" else "Kept in this device's Keystore",
+                ) {
+                    recoveryText = runCatching { RecoveryKey.encode(AtRest.ensureBackupKey()) }.getOrDefault("")
+                    if (recoveryText.isNotBlank()) recoveryOpen = true
+                }
+                SettingsRow(AppIcons.Refetch, Candy.Mint, "Back up now", "Encrypted snapshot to Drive") {
+                    viewModel.backupNow { driveMessage = it }
+                }
+                SettingsRow(AppIcons.Refetch, Candy.Tangerine, "Restore latest backup", "Download and merge the newest Drive backup") {
+                    if (driveToken == null) driveMessage = "Sign in to Google Drive first" else restoreOpen = true
+                }
+                SettingsRow(AppIcons.Refetch, Candy.Sky, "Automatic backup", trailing = {
+                    GlassSwitch(settings.driveAutoBackup) { viewModel.setSetting("driveAutoBackup", it) }
+                })
+                SettingsRow(AppIcons.Wifi, Candy.Grape, "Wi-Fi only", trailing = {
+                    GlassSwitch(settings.driveWifiOnly) { viewModel.setDriveWifiOnly(it) }
+                })
+                SettingsRow(
+                    AppIcons.History,
+                    Candy.Lime,
+                    "Last backup",
+                    subtitle = buildString {
+                        append(
+                            if (settings.driveLastBackupAt > 0) {
+                                com.pinfold.app.backup.DriveBackupWorker.stamp(settings.driveLastBackupAt)
+                            } else {
+                                "Never"
+                            },
+                        )
+                        if (settings.driveLastBackupStatus.isNotBlank()) {
+                            append(" · ").append(settings.driveLastBackupStatus)
+                        }
+                    },
+                    trailing = {},
+                )
+                if (driveMessage.isNotBlank()) Text(driveMessage, color = clear.ink)
+            }
+        }
+
         SettingsSection("ACCESSIBILITY") {
             SettingsCard {
                 SettingsRow(AppIcons.Motion, Candy.Bubblegum, "Reduce motion", trailing = {
@@ -305,6 +394,54 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
                     color = Candy.Tomato,
                 )
             }
+        }
+    }
+
+    if (recoveryOpen) {
+        SavelinGlassDialog(
+            onDismiss = { recoveryOpen = false },
+            title = "Recovery key",
+            confirm = "Copy",
+            onConfirm = {
+                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                    as? android.content.ClipboardManager
+                clipboard?.setPrimaryClip(
+                    android.content.ClipData.newPlainText("Sonil recovery key", recoveryText),
+                )
+                driveMessage = "Recovery key copied"
+                recoveryOpen = false
+            },
+            dismiss = "Close",
+        ) {
+            Text(recoveryText, color = clear.ink)
+            Text(
+                "This key opens your Drive backups. Keep it somewhere safe: a lost phone without it means the backups cannot be read.",
+                color = clear.inkSoft,
+            )
+        }
+    }
+
+    if (restoreOpen) {
+        SavelinGlassDialog(
+            onDismiss = { restoreOpen = false },
+            title = "Restore latest backup",
+            confirm = "Restore",
+            onConfirm = {
+                viewModel.restoreLatestBackup(restoreKey) { driveMessage = it }
+                restoreOpen = false
+            },
+            dismiss = "Cancel",
+        ) {
+            Text(
+                "The newest encrypted backup in Drive is downloaded and merged into your library.",
+                color = clear.inkSoft,
+            )
+            GlassTextField(
+                value = restoreKey,
+                onValueChange = { restoreKey = it },
+                placeholder = "Recovery key or passphrase",
+                password = true,
+            )
         }
     }
 }

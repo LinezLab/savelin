@@ -19,9 +19,12 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import com.pinfold.app.backup.DriveBackupScheduler
 import com.pinfold.app.data.db.PinfoldDatabase
 import com.pinfold.app.data.settings.SettingsRepository
 import com.pinfold.app.reminders.ReminderScheduler
+import com.pinfold.app.sync.DriveSignInHost
+import com.pinfold.app.sync.GoogleDriveSignIn
 import com.pinfold.app.ui.App
 import com.pinfold.app.ui.glass.ProvideGlassHaptics
 import com.pinfold.app.ui.glass.theme.SavelinTheme
@@ -34,7 +37,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
-class MainActivity : FragmentActivity() {
+class MainActivity : FragmentActivity(), DriveSignInHost {
+    override val driveSignIn = GoogleDriveSignIn(this)
     private val requestNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     private var activeTheme: String? = null
     private var immersiveEnabled = false
@@ -131,16 +135,22 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        driveSignIn.onNewIntent(intent)
         if (intent.action == Intent.ACTION_SEND) incomingShare.value = sharedText(intent)
         readOpenIntent(intent)
     }
 
     override fun onResume() {
         super.onResume()
+        driveSignIn.onResume(intent)
         if (!::repository.isInitialized) return
         lifecycleScope.launch(Dispatchers.IO) {
-            val immersive = repository.settings.first().immersiveMode
-            withContext(Dispatchers.Main) { applyImmersive(immersive) }
+            val current = repository.settings.first()
+            withContext(Dispatchers.Main) { applyImmersive(current.immersiveMode) }
+            if (com.pinfold.app.backup.DriveTokenStore.load(applicationContext) != null) {
+                DriveBackupScheduler.schedule(applicationContext, current.driveWifiOnly)
+                DriveBackupScheduler.opportunistic(applicationContext)
+            }
         }
         checkClipboard()
     }

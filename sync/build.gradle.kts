@@ -23,4 +23,5 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.play.services.auth)
     implementation(libs.androidx.activity.ktx)
+    testImplementation(libs.junit)
 }

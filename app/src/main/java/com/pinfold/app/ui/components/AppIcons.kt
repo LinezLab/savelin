@@ -82,6 +82,7 @@ object AppIcons {
     @DrawableRes val Warning = R.drawable.ic_triangle_alert
     @DrawableRes val Info = R.drawable.ic_info
     @DrawableRes val LogIn = R.drawable.ic_log_in
+    @DrawableRes val Drive = R.drawable.ic_drive
     @DrawableRes val KeyRound = R.drawable.ic_key_round
     @DrawableRes val LifeBuoy = R.drawable.ic_life_buoy
     @DrawableRes val History = R.drawable.ic_history

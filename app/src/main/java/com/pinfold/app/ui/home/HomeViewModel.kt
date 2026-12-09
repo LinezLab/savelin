@@ -201,6 +201,46 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         withContext(Dispatchers.Main) { onResult(message) }
     }
 
+    fun onDriveSignedIn(token: String, onStatus: (String) -> Unit) = viewModelScope.launch {
+        val app = getApplication<Application>()
+        com.pinfold.app.backup.DriveTokenStore.save(app, token, System.currentTimeMillis() + 55L * 60 * 1000)
+        com.pinfold.app.backup.DriveBackupScheduler.schedule(app, settings.value.driveWifiOnly)
+        com.pinfold.app.backup.DriveBackupScheduler.runNow(app, force = false)
+        settingsRepository.set("driveLastBackupStatus", "Signed in to Google Drive")
+        withContext(Dispatchers.Main) { onStatus("Signed in to Google Drive") }
+    }
+
+    fun disconnectDrive() = viewModelScope.launch {
+        val app = getApplication<Application>()
+        com.pinfold.app.backup.DriveTokenStore.clear(app)
+        com.pinfold.app.backup.DriveBackupScheduler.cancel(app)
+        settingsRepository.set("driveLastBackupStatus", "Disconnected")
+    }
+
+    fun setDriveWifiOnly(value: Boolean) = viewModelScope.launch {
+        settingsRepository.set("driveWifiOnly", value)
+        com.pinfold.app.backup.DriveBackupScheduler.schedule(getApplication(), value)
+    }
+
+    fun backupNow(onStatus: (String) -> Unit) {
+        val app = getApplication<Application>()
+        if (com.pinfold.app.backup.DriveTokenStore.valid(app) == null) {
+            onStatus("Sign in to Google Drive first")
+            return
+        }
+        com.pinfold.app.backup.DriveBackupScheduler.runNow(app, force = true)
+        onStatus("Backup queued")
+    }
+
+    fun restoreLatestBackup(recovery: String, onStatus: (String) -> Unit) = viewModelScope.launch(Dispatchers.IO) {
+        val result = com.pinfold.app.backup.DriveBackupService.restoreLatest(getApplication(), recovery)
+        val message = result.fold(
+            onSuccess = { "Restored $it new bookmarks" },
+            onFailure = { it.message ?: "Restore failed" },
+        )
+        withContext(Dispatchers.Main) { onStatus(message) }
+    }
+
     fun saveLink(raw: String, isPrivate: Boolean = settings.value.saveLinksPrivateByDefault) {
         val url = extractUrl(raw) ?: return
         LinkFetchWorker.enqueue(getApplication(), url, isPrivate)
