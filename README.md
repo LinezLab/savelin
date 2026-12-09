@@ -1,6 +1,6 @@
 # Sonil
 
-A local-only Android app: share a link from any app and it appears as a Pinterest-style preview tile. No account, no analytics, no cloud, no tracking. Liquid-glass UI with a floating pill navigation bar and a full Appearance & Motion settings screen.
+A local-first Android app: share a link from any app and it appears as a Pinterest-style preview tile. No account, no analytics, no tracking, and no cloud unless you opt into the encrypted Google Drive backup. Liquid-glass UI with a floating pill navigation bar and a full Appearance & Motion settings screen.
 
 The launcher icons and notification glyph were supplied by the project owner; see [NOTICE](NOTICE) for attribution.
 
@@ -12,17 +12,17 @@ The launcher icons and notification glyph were supplied by the project owner; se
 - **Graceful fallbacks.** If a login wall or empty tags block the preview, Sonil shows a generated tile with **Refetch image** and **Add custom image** actions. An opt-in proxy template is available in Settings for the hard cases.
 - **Organise.** Important, archived, tags, collections, notes, search (SQLite FTS), and reminders with notifications.
 - **Appearance & Motion.** Five glass presets, five motion styles, transition picker, animation speed, haptics, hold-to-preview delay/effect, reduce-transparency/reduce-motion, low-end device mode and an FPS overlay.
-- **Privacy controls.** Offline mode, a network-transparency log of every host contacted, biometric lock, and ZIP backup/export/import that keeps your data on your device.
+- **Privacy controls.** Full on-device encryption, offline mode, a network-transparency log of every host contacted, biometric lock, and passphrase-encrypted ZIP backup/export/import (plus an optional encrypted Drive backup).
 - **Laptop access (off by default).** Start a private HTTPS server on the phone and open the library in a laptop browser over the same Wi-Fi, a phone hotspot, or USB tethering — no internet or account needed. A 6-digit PIN and your approval on the phone are required; the browser warns about the self-signed certificate (compare the fingerprint shown on both). Full details below.
 
 > Honest limit: no account-free method can fetch previews for private accounts, login-walled posts, or content a platform deliberately hides from link-preview requests. Sonil reduces failures with extra fallbacks and manual images, but cannot guarantee a real image for every link.
 
 ## Privacy guarantees
 
-1. No account is required. There is no sign-in and no cloud sync.
+1. No account is required. Sign-in is used only if you enable the optional Google Drive backup.
 2. No analytics, crash reporters, ads, or third-party SDKs that phone home.
-3. All data is stored on-device. There is no developer-run server and no cloud copy.
-4. The only network traffic is fetching pages you save (and optionally an image from that page). Every host is logged in **Settings → Network transparency**; **Offline mode** disables fetches entirely.
+3. All data is stored on-device, encrypted at rest. There is no developer-run server; the only possible cloud copy is the encrypted Drive backup you enable yourself.
+4. The only network traffic is fetching pages you save (and optionally an image from that page), plus Drive requests when you enable Drive backup. Every host is logged in **Settings → Network transparency**; **Offline mode** disables fetches entirely.
 5. Tracking parameters (`utm_*`, `fbclid`, `igsh`, …) are stripped from saved URLs.
 6. Android cloud auto-backup is disabled (`allowBackup=false`), cleartext traffic is denied, no cookies are stored, and redirects are capped.
 
@@ -49,10 +49,12 @@ Kotlin, Jetpack Compose, Material 3, MVVM/UDF, single activity. Modules:
 | `app` | Screens, share target, WorkManager workers, alarms, backup, DI-free ViewModels |
 | `backdrop` | Vendored Kyant0 liquid-glass backdrop library (Apache-2.0) |
 | `core-ui-glass` | Glass design system, motion engine, aurora wallpaper, tabs, buttons, overlays |
-| `core-data` | Room entities/DAOs/FTS, DataStore settings, repositories |
+| `core-data` | Room entities/DAOs/FTS, encrypted DataStore settings, repositories |
 | `core-network` | URL normaliser, platform detection, resolvers, image store + blurhash |
+| `core-crypto` | Keystore-wrapped master key, HKDF subkeys, AES-GCM file/passphrase envelopes, recovery keys |
+| `sync` | Google Drive sign-in and Drive REST client |
 
-Storage is Room + FTS4; settings are DataStore Preferences; images are WebP files in app-private storage. Fetching runs in WorkManager; reminders use AlarmManager + notifications.
+Storage is SQLCipher-encrypted Room + FTS4; settings are an encrypted DataStore Preferences file; images are WebP files sealed with AES-GCM in app-private storage. Fetching runs in WorkManager; reminders use AlarmManager + notifications.
 
 ## Build (GitHub Actions only)
 
@@ -77,9 +79,31 @@ Release builds are signed in CI with a keystore supplied through repository secr
 
 The keystore itself lives in the untracked `secrets/` directory and is **never committed**. Without these secrets the release build fails, unless an unsigned test build is explicitly requested with `workflow_dispatch` and `allow_unsigned`; such a build is not suitable for distribution.
 
-### Google Drive sync (removed)
+### Encryption at rest
 
-Google Drive sign-in and sync have been removed in this version. Local ZIP backup, export and import remain available in Settings.
+All persistent app data is encrypted on device with a hardware-backed key:
+
+- The Android Keystore holds a non-exportable AES-256-GCM key (alias `sonil.master.v1`, StrongBox when available). It wraps a random 32-byte master key stored in `filesDir/keys/master.bin`.
+- Purpose subkeys are derived with HKDF-SHA256: the Room database (SQLCipher), images/favicons/blur previews/laptop TLS key (AES-GCM per file with a path-bound AAD), settings (encrypted DataStore serializer), and WorkManager link-fetch payloads.
+- Existing installs migrate once. The plaintext database is exported into SQLCipher and verified (integrity check + row counts) before the swap; media files are sealed in place; the old plaintext settings file is copied and only then deleted. A crash keeps the originals and retries on the next launch.
+- Android cloud auto-backup stays disabled (`allowBackup=false`), and Coil's disk cache is off so decoded previews never persist as plaintext.
+
+### Backup, export and recovery
+
+**Settings → Backup and export** writes a ZIP (bookmarks, settings, library, images) inside a passphrase-protected AES-256-GCM envelope (PBKDF2-HMAC-SHA256, 310k iterations, salt and IV in the header). Encryption is on by default and the recovery key is prefilled when one exists; saving a plaintext ZIP requires an explicit confirmation. Import detects the header: an encrypted file needs the passphrase or recovery key and fails cleanly on a wrong one, while an old plaintext ZIP can still be imported after an explicit warning.
+
+### Google Drive backup (optional)
+
+**Settings → Google Drive backup** can keep a daily encrypted snapshot in Drive's private `appDataFolder`:
+
+1. Tap Google Drive and sign in. The app requests only the `drive.appdata` scope.
+2. The first backup generates a 32-byte recovery key, shows it as a grouped Base32 phrase, and stores it wrapped by the Keystore key. Save it: a backup cannot be restored on another device without it.
+3. Backups run daily through WorkManager (Wi-Fi only by default) while a valid, short-lived Drive token exists. Authorization is opportunistic: a daily check plus a run when the app opens after a recent sign-in. Android Google sign-in does not give the app refresh tokens, so when the token expires, sign in again from the Drive section to resume backups.
+4. The newest 7 snapshots are kept. **Restore latest backup** downloads the newest file and merges it into the library after you enter the recovery key.
+
+#### Drive OAuth setup
+
+Sign-in uses an Android OAuth client, so no client id is stored in the app. In the Google Cloud console, create or select a project, enable the **Google Drive API**, configure the OAuth consent screen with the `https://www.googleapis.com/auth/drive.appdata` scope, and create an **Android** OAuth client with package name `com.pinfold.app` and the release signing SHA-1. CI prints the release SHA-1 with `keytool -list -v`, and the app shows the sign-in error code: `10` means the package/SHA-1 pair is not registered, `403` means the Drive API or the scope is not enabled for the project, and `12501` means the user cancelled.
 
 ## Install
 

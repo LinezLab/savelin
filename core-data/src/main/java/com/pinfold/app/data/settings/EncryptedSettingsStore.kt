@@ -62,7 +62,7 @@ object EncryptedSettingsStore {
             get(context).edit { prefs ->
                 values.asMap().forEach { (key, value) ->
                     @Suppress("UNCHECKED_CAST")
-                    prefs.put(key as Preferences.Key<Any>, value)
+                    prefs[key as Preferences.Key<Any>] = value
                 }
             }
         }

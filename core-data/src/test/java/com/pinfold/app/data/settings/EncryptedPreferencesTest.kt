@@ -82,7 +82,7 @@ class EncryptedPreferencesTest {
             encrypted.edit { prefs ->
                 values.asMap().forEach { (k, v) ->
                     @Suppress("UNCHECKED_CAST")
-                    prefs.put(k as Preferences.Key<Any>, v)
+                    prefs[k as Preferences.Key<Any>] = v
                 }
             }
             legacyFile.delete()
