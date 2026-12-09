@@ -100,18 +100,7 @@ class LaptopAccessService : Service() {
                 imagePath = { id -> java.io.File(imageStore.pathFor(id)) },
                 faviconPath = { host -> java.io.File(com.pinfold.app.network.image.FaviconPaths.pathFor(applicationContext, host)) },
                 enqueueAdd = { url, isPrivate ->
-                    val work = androidx.work.OneTimeWorkRequestBuilder<com.pinfold.app.work.LinkFetchWorker>()
-                        .setConstraints(
-                            androidx.work.Constraints.Builder()
-                                .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED)
-                                .build(),
-                        )
-                        .setInputData(androidx.work.workDataOf(
-                            com.pinfold.app.work.LinkFetchWorker.KEY_URL to url,
-                            com.pinfold.app.work.LinkFetchWorker.KEY_IS_PRIVATE to isPrivate,
-                        ))
-                        .build()
-                    androidx.work.WorkManager.getInstance(applicationContext).enqueue(work)
+                    com.pinfold.app.work.LinkFetchWorker.enqueue(applicationContext, url, isPrivate)
                 },
                 onAction = { action, ip -> LaptopAccessState.log(action, ip) },
             )

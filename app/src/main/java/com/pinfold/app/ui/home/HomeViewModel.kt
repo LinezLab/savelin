@@ -179,16 +179,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveLink(raw: String, isPrivate: Boolean = settings.value.saveLinksPrivateByDefault) {
         val url = extractUrl(raw) ?: return
-        val request = OneTimeWorkRequestBuilder<LinkFetchWorker>()
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .setInputData(
-                workDataOf(
-                    LinkFetchWorker.KEY_URL to url,
-                    LinkFetchWorker.KEY_IS_PRIVATE to isPrivate,
-                ),
-            )
-            .build()
-        WorkManager.getInstance(getApplication<Application>()).enqueue(request)
+        LinkFetchWorker.enqueue(getApplication(), url, isPrivate)
     }
 
     suspend fun isSaved(raw: String): Boolean = withContext(Dispatchers.IO) {
@@ -245,11 +236,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refetch(item: Bookmark) {
         if (!settings.value.refetchMissing) return
-        val request = OneTimeWorkRequestBuilder<LinkFetchWorker>()
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .setInputData(workDataOf(LinkFetchWorker.KEY_URL to item.url))
-            .build()
-        WorkManager.getInstance(getApplication<Application>()).enqueue(request)
+        LinkFetchWorker.enqueue(getApplication(), item.url)
     }
 
     suspend fun randomWithImage(): BookmarkWithTags? = withContext(Dispatchers.IO) {

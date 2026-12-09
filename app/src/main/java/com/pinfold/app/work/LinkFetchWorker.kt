@@ -30,9 +30,17 @@ class LinkFetchWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val rawUrl = inputData.getString(KEY_URL) ?: return@withContext Result.failure()
-        val hasPrivateFlag = inputData.keyValueMap.containsKey(KEY_IS_PRIVATE)
-        val isPrivateFlag = inputData.getBoolean(KEY_IS_PRIVATE, false)
+        val payload = inputData.getString(KEY_PAYLOAD)?.let { sealed ->
+            runCatching {
+                WorkPayload.open(
+                    com.pinfold.app.crypto.AtRest.subkey(com.pinfold.app.crypto.AtRest.Purpose.WORK),
+                    sealed,
+                )
+            }.getOrNull()
+        }
+        val rawUrl = payload?.url ?: inputData.getString(KEY_URL) ?: return@withContext Result.failure()
+        val hasPrivateFlag = payload?.hasPrivateFlag ?: inputData.keyValueMap.containsKey(KEY_IS_PRIVATE)
+        val isPrivateFlag = payload?.isPrivate ?: inputData.getBoolean(KEY_IS_PRIVATE, false)
         val db = PinfoldDatabase.get(applicationContext)
         val currentSettings = SettingsRepository(applicationContext).settings.first()
         if (currentSettings.offlineMode) return@withContext Result.success()
@@ -149,5 +157,6 @@ class LinkFetchWorker(
     companion object {
         const val KEY_URL = "url"
         const val KEY_IS_PRIVATE = "is_private"
+        const val KEY_PAYLOAD = "payload"
     }
 }
