@@ -174,16 +174,16 @@ private fun ScrollControls(
         onSelect = { name -> update(context, component, style) { s -> s.copy(bounceReturnSpring = name) } },
     )
     SettingsRow(AppIcons.Motion, Candy.Sky, "Bounce on fling", trailing = {
-        GlassSwitch(style.bounceOnFling) { v -> update(context, component, style) { s -> s.copy(bounceOnFling = v) } }
+        GlassSwitch(style.bounceOnFling, onChange = { v -> update(context, component, style) { s -> s.copy(bounceOnFling = v) } })
     })
     SettingsRow(AppIcons.Filter, Candy.Mint, "Bounce short content", trailing = {
-        GlassSwitch(style.bounceShortContent) { v -> update(context, component, style) { s -> s.copy(bounceShortContent = v) } }
+        GlassSwitch(style.bounceShortContent, onChange = { v -> update(context, component, style) { s -> s.copy(bounceShortContent = v) } })
     })
     SettingsRow(AppIcons.Appearance, Candy.Lemon, "Bounce horizontal rows", trailing = {
-        GlassSwitch(style.bounceHorizontal) { v -> update(context, component, style) { s -> s.copy(bounceHorizontal = v) } }
+        GlassSwitch(style.bounceHorizontal, onChange = { v -> update(context, component, style) { s -> s.copy(bounceHorizontal = v) } })
     })
     SettingsRow(AppIcons.Haptics, Candy.Grape, "iOS-like momentum", trailing = {
-        GlassSwitch(style.iosMomentum) { v -> update(context, component, style) { s -> s.copy(iosMomentum = v) } }
+        GlassSwitch(style.iosMomentum, onChange = { v -> update(context, component, style) { s -> s.copy(iosMomentum = v) } })
     })
     val engine = when {
         style.bounceStyle == "OFF" -> "Off — no edge effect"

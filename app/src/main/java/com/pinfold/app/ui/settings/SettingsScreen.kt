@@ -96,7 +96,7 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
             SettingsCard {
                 SettingsChoiceRow(AppIcons.Appearance, Candy.Grape, "Theme", settings.themeMode, listOf("AUTO", "LIGHT", "DARK")) { viewModel.setSetting("themeMode", it) }
                 SettingsRow(AppIcons.Appearance, Candy.Lemon, "Shimmer effects", trailing = {
-                    GlassSwitch(settings.shimmerEnabled) { viewModel.setSetting("shimmerEnabled", it) }
+                    GlassSwitch(settings.shimmerEnabled, onChange = { viewModel.setSetting("shimmerEnabled", it) })
                 })
                 if (settings.shimmerEnabled) {
                     SettingsChoiceRow(
@@ -117,11 +117,11 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
                 }
                 SettingsRow(AppIcons.Appearance, Candy.Grape, "Liquid glass and motion", "${glass.blur} · ${motion.label}", onClick = viewModel::openGlassMotion)
                 SettingsRow(AppIcons.CustomImage, Candy.Bubblegum, "Artwork background", trailing = {
-                    GlassSwitch(settings.detailAmbientBackground) { viewModel.setSetting("detailAmbientBackground", it) }
+                    GlassSwitch(settings.detailAmbientBackground, onChange = { viewModel.setSetting("detailAmbientBackground", it) })
                 })
                 SettingsChoiceRow(AppIcons.Language, Candy.Sky, "App language", settings.language, listOf("System", "English")) { viewModel.setSetting("language", it) }
                 SettingsRow(AppIcons.Haptics, Candy.Mint, "Haptic feedback", trailing = {
-                    GlassSwitch(settings.haptics != "OFF") { viewModel.setHaptics(if (it) "LIGHT" else "OFF") }
+                    GlassSwitch(settings.haptics != "OFF", onChange = { viewModel.setHaptics(if (it) "LIGHT" else "OFF") })
                 })
             }
         }
@@ -131,7 +131,7 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
                 SettingsChoiceRow(AppIcons.Filter, Candy.Grape, "Columns", settings.cardColumns.toString(), (1..4).map { it.toString() }) { viewModel.setCardColumns(it.toInt()) }
                 SettingsChoiceRow(AppIcons.Compact, Candy.Bubblegum, "Card caption", settings.cardCaptionStyle, listOf("BELOW", "GLASS_STRIP", "IMAGE_ONLY")) { viewModel.setCardCaptionStyle(it) }
                 SettingsRow(AppIcons.Hide, Candy.Grape, "Hide icons and title on posters", trailing = {
-                    GlassSwitch(settings.hidePosterBranding) { viewModel.setSetting("hidePosterBranding", it) }
+                    GlassSwitch(settings.hidePosterBranding, onChange = { viewModel.setSetting("hidePosterBranding", it) })
                 })
             }
         }
@@ -140,10 +140,10 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
             SettingsCard {
                 SettingsChoiceRow(AppIcons.Biometric, Candy.Grape, "Preview identity", settings.previewIdentity, listOf("MOBILE", "CRAWLER")) { viewModel.setSetting("previewIdentity", it) }
                 SettingsRow(AppIcons.Warning, Candy.Tangerine, "Third-party preview helpers", trailing = {
-                    GlassSwitch(settings.proxiesEnabled) { viewModel.setProxies(it) }
+                    GlassSwitch(settings.proxiesEnabled, onChange = { viewModel.setProxies(it) })
                 })
                 SettingsRow(AppIcons.Refetch, Candy.Mint, "Refetch missing previews", trailing = {
-                    GlassSwitch(settings.refetchMissing) { viewModel.setSetting("refetchMissing", it) }
+                    GlassSwitch(settings.refetchMissing, onChange = { viewModel.setSetting("refetchMissing", it) })
                 })
             }
         }
@@ -151,7 +151,7 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         SettingsSection("REMINDERS") {
             SettingsCard {
                 SettingsRow(AppIcons.Reminder, Candy.Tangerine, "Notifications", trailing = {
-                    GlassSwitch(settings.notifications) { viewModel.setSetting("notifications", it) }
+                    GlassSwitch(settings.notifications, onChange = { viewModel.setSetting("notifications", it) })
                 })
                 SettingsChoiceRow(AppIcons.Snooze, Candy.Lime, "Default snooze (min)", settings.defaultSnoozeMinutes.toString(), listOf("5", "15", "30", "60", "120")) { viewModel.setSetting("defaultSnoozeMinutes", it.toInt()) }
                 SettingsChoiceRow(
@@ -162,7 +162,7 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
                     listOf("OFF", "5", "15", "30", "60"),
                 ) { viewModel.setSetting("reminderRepeatMinutes", repeatMinutesFromSetting(it)) }
                 SettingsRow(AppIcons.Hide, Candy.Grape, "Hide details on lock screen", trailing = {
-                    GlassSwitch(settings.hideDetailsOnLockScreen) { viewModel.setHideDetailsOnLockScreen(it) }
+                    GlassSwitch(settings.hideDetailsOnLockScreen, onChange = { viewModel.setHideDetailsOnLockScreen(it) })
                 })
             }
         }
@@ -170,27 +170,27 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         SettingsSection("PRIVACY AND SECURITY") {
             SettingsCard {
                 SettingsRow(AppIcons.Lock, Candy.Sky, "App lock", trailing = {
-                    GlassSwitch(settings.biometricLock) { viewModel.setBiometricLock(it) }
+                    GlassSwitch(settings.biometricLock, onChange = { viewModel.setBiometricLock(it) })
                 })
                 SettingsRow(AppIcons.Hide, Candy.Grape, "Private vault",
                     subtitle = "Show private items in Home",
-                    trailing = { GlassSwitch(settings.privateVault) { viewModel.setSetting("privateVault", it) } })
+                    trailing = { GlassSwitch(settings.privateVault, onChange = { viewModel.setSetting("privateVault", it) }) })
                 SettingsRow(AppIcons.Hide, Candy.Grape, "Long press Settings to open vault",
                     subtitle = "Off: long press opens Settings",
-                    trailing = { GlassSwitch(settings.longPressSettingsVault) { viewModel.setSetting("longPressSettingsVault", it) } })
+                    trailing = { GlassSwitch(settings.longPressSettingsVault, onChange = { viewModel.setSetting("longPressSettingsVault", it) }) })
                 SettingsRow(AppIcons.Warning, Candy.Tomato, "Block screenshots", trailing = {
-                    GlassSwitch(settings.blockScreenshots) { viewModel.setSetting("blockScreenshots", it) }
+                    GlassSwitch(settings.blockScreenshots, onChange = { viewModel.setSetting("blockScreenshots", it) })
                 })
                 SettingsRow(AppIcons.Paste, Candy.Mint, "Clipboard link suggestion", trailing = {
-                    GlassSwitch(settings.enableClipboardChip) { viewModel.setEnableClipboardChip(it) }
+                    GlassSwitch(settings.enableClipboardChip, onChange = { viewModel.setEnableClipboardChip(it) })
                 })
                 SettingsRow(AppIcons.Hide, Candy.Grape, "Save links privately by default", trailing = {
-                    GlassSwitch(settings.saveLinksPrivateByDefault) {
+                    GlassSwitch(settings.saveLinksPrivateByDefault, onChange = {
                         viewModel.setSetting("saveLinksPrivateByDefault", it)
-                    }
+                    })
                 })
                 SettingsRow(AppIcons.Offline, Candy.Tangerine, "Offline mode", trailing = {
-                    GlassSwitch(settings.offlineMode) { viewModel.setOffline(it) }
+                    GlassSwitch(settings.offlineMode, onChange = { viewModel.setOffline(it) })
                 })
             }
         }
@@ -303,10 +303,10 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
                     if (driveToken == null) driveMessage = "Sign in to Google Drive first" else restoreOpen = true
                 }
                 SettingsRow(AppIcons.Refetch, Candy.Sky, "Automatic backup", trailing = {
-                    GlassSwitch(settings.driveAutoBackup) { viewModel.setSetting("driveAutoBackup", it) }
+                    GlassSwitch(settings.driveAutoBackup, onChange = { viewModel.setSetting("driveAutoBackup", it) })
                 })
                 SettingsRow(AppIcons.Wifi, Candy.Grape, "Wi-Fi only", trailing = {
-                    GlassSwitch(settings.driveWifiOnly) { viewModel.setDriveWifiOnly(it) }
+                    GlassSwitch(settings.driveWifiOnly, onChange = { viewModel.setDriveWifiOnly(it) })
                 })
                 Text(
                     "Automatic Drive backup requires a Google Cloud OAuth client registered for this app's package and SHA-1.",
@@ -338,14 +338,14 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         SettingsSection("ACCESSIBILITY") {
             SettingsCard {
                 SettingsRow(AppIcons.Motion, Candy.Bubblegum, "Reduce motion", trailing = {
-                    GlassSwitch(settings.reduceMotion) { viewModel.setReduceMotion(it) }
+                    GlassSwitch(settings.reduceMotion, onChange = { viewModel.setReduceMotion(it) })
                 })
                 SettingsRow(AppIcons.Appearance, Candy.Sky, "Reduce transparency", trailing = {
-                    GlassSwitch(settings.reduceTransparency) { viewModel.setReduceTransparency(it) }
+                    GlassSwitch(settings.reduceTransparency, onChange = { viewModel.setReduceTransparency(it) })
                 })
                 SettingsChoiceRow(AppIcons.Tags, Candy.Lemon, "Icon labels", settings.iconLabels, listOf("ICONS_ONLY", "SELECTED", "ALWAYS")) { viewModel.setSetting("iconLabels", it) }
                 SettingsRow(AppIcons.Expand, Candy.Tangerine, "Immersive mode", trailing = {
-                    GlassSwitch(settings.immersiveMode) { viewModel.setSetting("immersiveMode", it) }
+                    GlassSwitch(settings.immersiveMode, onChange = { viewModel.setSetting("immersiveMode", it) })
                 })
             }
         }
@@ -383,10 +383,10 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
                 password = true,
             )
             SettingsRow(AppIcons.Warning, Candy.Tangerine, "Save without encryption", trailing = {
-                GlassSwitch(exportPlain) {
+                GlassSwitch(exportPlain, onChange = {
                     exportPlain = it
                     exportPlainConfirmed = false
-                }
+                })
             })
             if (exportPlain) {
                 Text(
@@ -394,7 +394,7 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
                     color = Candy.Tomato,
                 )
                 SettingsRow(AppIcons.Warning, Candy.Tomato, "I understand the risk", trailing = {
-                    GlassSwitch(exportPlainConfirmed) { exportPlainConfirmed = it }
+                    GlassSwitch(exportPlainConfirmed, onChange = { exportPlainConfirmed = it })
                 })
             }
         }
@@ -426,7 +426,7 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
                 password = true,
             )
             SettingsRow(AppIcons.Warning, Candy.Tangerine, "Old unencrypted backup", trailing = {
-                GlassSwitch(importLegacy) { importLegacy = it }
+                GlassSwitch(importLegacy, onChange = { importLegacy = it })
             })
             if (importLegacy) {
                 Text(

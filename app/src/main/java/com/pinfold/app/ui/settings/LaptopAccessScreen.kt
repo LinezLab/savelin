@@ -40,10 +40,10 @@ fun LaptopAccessScreen(viewModel: HomeViewModel) {
         SettingsSection("CONNECTION") {
             SettingsCard {
                 SettingsRow(AppIcons.Open, Candy.Mint, "Server", if (running) "Running" else "Off", trailing = {
-                    GlassSwitch(running) { enabled ->
+                    GlassSwitch(running, onChange = { enabled ->
                         if (enabled) startServer(context, settings.biometricLock)
                         else context.stopService(Intent(context, LaptopAccessService::class.java))
-                    }
+                    })
                 })
                 if (lastError.isNotBlank()) {
                     Text("Could not start: $lastError", color = Candy.Tomato)

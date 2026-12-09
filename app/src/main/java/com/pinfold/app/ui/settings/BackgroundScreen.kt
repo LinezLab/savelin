@@ -134,7 +134,7 @@ fun BackgroundScreen(viewModel: HomeViewModel) {
         SettingsSection("MOTION AND READABILITY") {
             SettingsCard {
                 SettingsRow(AppIcons.Motion, Candy.Bubblegum, "Animate background", trailing = {
-                    GlassSwitch(settings.backgroundAnimate) { viewModel.setSetting("backgroundAnimate", it) }
+                    GlassSwitch(settings.backgroundAnimate, onChange = { viewModel.setSetting("backgroundAnimate", it) })
                 })
                 FineSlider("Loop length (s)", settings.backgroundLoopSeconds.toFloat(), 8f..120f) {
                     viewModel.setSetting("backgroundLoopSeconds", it.toInt())
