@@ -40,20 +40,23 @@ abstract class PinfoldDatabase : RoomDatabase() {
 
         fun get(context: Context): PinfoldDatabase = instance ?: synchronized(this) {
             instance ?: run {
-                DatabaseEncryption.ensure(context.applicationContext)
-                Room.databaseBuilder(
-                    context.applicationContext,
+                val app = context.applicationContext
+                com.pinfold.app.crypto.AtRest.init(app)
+                val encrypted = com.pinfold.app.crypto.AtRest.isReady() &&
+                    runCatching { DatabaseEncryption.ensure(app) }.isSuccess
+                val builder = Room.databaseBuilder(
+                    app,
                     PinfoldDatabase::class.java,
                     "pinfold.db",
-                )
-                    .openHelperFactory(
+                ).addMigrations(MIGRATION_1_2)
+                if (encrypted) {
+                    builder.openHelperFactory(
                         net.zetetic.database.sqlcipher.SupportOpenHelperFactory(
                             com.pinfold.app.crypto.AtRest.subkey(com.pinfold.app.crypto.AtRest.Purpose.DB),
                         ),
                     )
-                    .addMigrations(MIGRATION_1_2)
-                    .build()
-                    .also { instance = it }
+                }
+                builder.build().also { instance = it }
             }
         }
 

@@ -17,25 +17,37 @@ object AtRest {
 
     @Volatile private var master: ByteArray? = null
     @Volatile private var backupKey: ByteArray? = null
+    @Volatile var lastError: String? = null
+        private set
     private var vault: KeystoreVault? = null
     private lateinit var keyDir: File
 
     @Synchronized
     fun init(context: Context) {
         if (master != null) return
-        keyDir = File(context.applicationContext.filesDir, "keys").apply { mkdirs() }
-        val keystore = KeystoreVault()
-        vault = keystore
-        val masterFile = File(keyDir, "master.bin")
-        val loaded = if (masterFile.exists()) {
-            keystore.unwrap(masterFile.readBytes())
-        } else {
-            Crypto.randomBytes(32).also { masterFile.writeBytes(keystore.wrap(it)) }
+        try {
+            keyDir = File(context.applicationContext.filesDir, "keys").apply { mkdirs() }
+            val keystore = KeystoreVault()
+            vault = keystore
+            val masterFile = File(keyDir, "master.bin")
+            val loaded = if (masterFile.exists()) {
+                keystore.unwrap(masterFile.readBytes())
+            } else {
+                Crypto.randomBytes(32).also { masterFile.writeBytes(keystore.wrap(it)) }
+            }
+            master = loaded
+            val backupFile = File(keyDir, "backup.bin")
+            backupKey = if (backupFile.exists()) keystore.unwrap(backupFile.readBytes()) else null
+            lastError = null
+        } catch (t: Throwable) {
+            // Fail open for the app shell: callers check isReady() and fall back rather than
+            // crashing before the first screen.
+            lastError = "${t.javaClass.simpleName}: ${t.message.orEmpty()}"
+            master = null
         }
-        master = loaded
-        val backupFile = File(keyDir, "backup.bin")
-        backupKey = if (backupFile.exists()) keystore.unwrap(backupFile.readBytes()) else null
     }
+
+    fun isReady(): Boolean = master != null
 
     fun subkey(purpose: Purpose): ByteArray {
         val root = master ?: error("AtRest.init() has not been called")
