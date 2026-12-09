@@ -102,11 +102,10 @@ class LaptopApi(
             return handlePin(request, clientIp)
         }
 
-        // Only API and auth routes live behind the session. Everything else (the app shell,
-        // its assets, the pairing page) is served by the static handler, so it must not be
-        // answered with 401 before the browser can even load the page.
-        val isApiRoute = path.startsWith("/api/") || path.startsWith("/auth/")
-        if (!isApiRoute) return null
+        // Only API and auth routes live behind the session. The app shell and its assets are
+        // served by the static handler, so they must not be answered with 401 before the
+        // browser can even load the page.
+        if (isStaticPath(path)) return null
 
         val session = store.get(LaptopSecurity.parseCookies(request.headers["cookie"])["SID"])
             ?: return json(401, "{\"error\":\"unauthorized\"}")
@@ -179,6 +178,14 @@ class LaptopApi(
 
     private fun isFormPost(request: HttpRequest): Boolean =
         request.headers["content-type"]?.contains("application/x-www-form-urlencoded", true) == true
+
+    /** The app shell and its bundled files, which the static handler serves without a session. */
+    internal fun isStaticPath(path: String): Boolean {
+        if (path == "/" || path == "/index.html" || path == "/pair" || path == "/favicon.ico") return true
+        if (path.startsWith("/assets/")) return true
+        val ext = path.substringAfterLast('.', "").lowercase()
+        return ext in setOf("js", "mjs", "css", "svg", "png", "jpg", "jpeg", "webp", "gif", "ico", "woff", "woff2", "ttf", "otf", "map", "json")
+    }
 
     private fun addBookmark(request: HttpRequest, clientIp: String): HttpResponse {
         val body = String(request.body, Charsets.UTF_8)
