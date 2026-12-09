@@ -1,8 +1,8 @@
 package com.pinfold.app.ui.components
 
 import coil3.ImageLoader
-import coil3.ImageSource
 import coil3.decode.DataSource
+import coil3.decode.ImageSource
 import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
 import coil3.fetch.SourceFetchResult

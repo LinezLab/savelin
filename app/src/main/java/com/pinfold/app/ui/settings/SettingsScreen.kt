@@ -62,10 +62,16 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
     var recoveryText by remember { mutableStateOf(AtRest.backupKey()?.let { RecoveryKey.encode(it) }.orEmpty()) }
     var backupMessage by remember { mutableStateOf("") }
     var pendingExportPass by remember { mutableStateOf<CharArray?>(null) }
+    var importUri by remember { mutableStateOf<Uri?>(null) }
+    var exportOpen by remember { mutableStateOf(false) }
+    var exportPass by remember { mutableStateOf("") }
+    var exportPlain by remember { mutableStateOf(false) }
+    var exportPlainConfirmed by remember { mutableStateOf(false) }
+    var importPass by remember { mutableStateOf("") }
+    var importLegacy by remember { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
         if (uri != null) viewModel.exportBackup(uri, pendingExportPass)
     }
-    var importUri by remember { mutableStateOf<Uri?>(null) }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             importUri = uri
@@ -73,12 +79,6 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
             importLegacy = false
         }
     }
-    var exportOpen by remember { mutableStateOf(false) }
-    var exportPass by remember { mutableStateOf("") }
-    var exportPlain by remember { mutableStateOf(false) }
-    var exportPlainConfirmed by remember { mutableStateOf(false) }
-    var importPass by remember { mutableStateOf("") }
-    var importLegacy by remember { mutableStateOf(false) }
     var driveMessage by remember { mutableStateOf("") }
     var driveToken by remember { mutableStateOf(com.pinfold.app.backup.DriveTokenStore.load(context)) }
     var recoveryOpen by remember { mutableStateOf(false) }

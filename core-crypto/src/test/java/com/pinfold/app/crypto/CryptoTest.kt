@@ -54,7 +54,8 @@ class CryptoTest {
         assertTrue(text.contains("-"))
         assertArrayEquals(raw, RecoveryKey.decode(text))
         assertArrayEquals(raw, RecoveryKey.decode(text.lowercase().replace("-", " ")))
-        assertNull(RecoveryKey.decode(text.dropLast(1) + "0"))
+        val corrupted = text.toCharArray().also { it[0] = if (it[0] == '0') '1' else '0' }.concatToString()
+        assertNull(RecoveryKey.decode(corrupted))
         assertNull(RecoveryKey.decode("not a key"))
     }
 

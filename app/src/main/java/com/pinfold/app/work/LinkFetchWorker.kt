@@ -158,5 +158,8 @@ class LinkFetchWorker(
         const val KEY_URL = "url"
         const val KEY_IS_PRIVATE = "is_private"
         const val KEY_PAYLOAD = "payload"
+
+        fun enqueue(context: Context, url: String, isPrivate: Boolean? = null) =
+            WorkPayload.enqueue(context, url, isPrivate)
     }
 }
