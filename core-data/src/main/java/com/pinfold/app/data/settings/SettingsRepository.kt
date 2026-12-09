@@ -9,12 +9,12 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
+import com.pinfold.app.crypto.AtRest
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-
-private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+import kotlinx.coroutines.runBlocking
 
 data class AppSettings(
     val offlineMode: Boolean = false,
@@ -92,10 +92,26 @@ data class AppSettings(
     val topShade: Boolean = true,
     val topShadeHeight: Int = 28,
     val topShadeStrength: Float = 0.35f,
+    val driveAutoBackup: Boolean = true,
+    val driveWifiOnly: Boolean = true,
+    val driveLastBackupAt: Long = 0L,
+    val driveLastBackupStatus: String = "",
 )
 
 class SettingsRepository(private val context: Context) {
-    val settings: Flow<AppSettings> = context.settingsStore.data.map { p ->
+    private val store: DataStore<Preferences> = if (AtRest.isReady()) {
+        EncryptedSettingsStore.get(context)
+    } else {
+        EncryptedSettingsStore.legacyOnly(context)
+    }
+
+    init {
+        if (AtRest.isReady()) {
+            runBlocking(Dispatchers.IO) { EncryptedSettingsStore.migrateLegacy(context) }
+        }
+    }
+
+    val settings: Flow<AppSettings> = store.data.map { p ->
         val storedDetails = p[Keys.backgroundDetails]
         AppSettings(
             offlineMode = p[Keys.offlineMode] ?: false,
@@ -177,6 +193,10 @@ class SettingsRepository(private val context: Context) {
             topShade = p[Keys.topShade] ?: true,
             topShadeHeight = p[Keys.topShadeHeight] ?: 28,
             topShadeStrength = p[Keys.topShadeStrength] ?: 0.35f,
+            driveAutoBackup = p[Keys.driveAutoBackup] ?: true,
+            driveWifiOnly = p[Keys.driveWifiOnly] ?: true,
+            driveLastBackupAt = p[Keys.driveLastBackupAt] ?: 0L,
+            driveLastBackupStatus = p[Keys.driveLastBackupStatus] ?: "",
         )
     }
 
@@ -208,10 +228,10 @@ class SettingsRepository(private val context: Context) {
     suspend fun setBiometricLock(value: Boolean) = put(Keys.biometricLock, value)
     suspend fun setEnableClipboardChip(value: Boolean) = put(Keys.enableClipboardChip, value)
 
-    suspend fun exportAll(): Map<String, Any?> = context.settingsStore.data.first().asMap().mapKeys { it.key.name }
+    suspend fun exportAll(): Map<String, Any?> = store.data.first().asMap().mapKeys { it.key.name }
 
     suspend fun importAll(values: Map<String, Any?>) {
-        context.settingsStore.edit { prefs ->
+        store.edit { prefs ->
             values.forEach { (name, value) ->
                 when (value) {
                     is Boolean -> prefs[booleanPreferencesKey(name)] = value
@@ -236,19 +256,19 @@ class SettingsRepository(private val context: Context) {
     }
 
     private suspend fun put(key: Preferences.Key<Boolean>, value: Boolean) =
-        context.settingsStore.edit { it[key] = value }
+        store.edit { it[key] = value }
 
     private suspend fun put(key: Preferences.Key<String>, value: String) =
-        context.settingsStore.edit { it[key] = value }
+        store.edit { it[key] = value }
 
     private suspend fun put(key: Preferences.Key<Float>, value: Float) =
-        context.settingsStore.edit { it[key] = value }
+        store.edit { it[key] = value }
 
     private suspend fun put(key: Preferences.Key<Int>, value: Int) =
-        context.settingsStore.edit { it[key] = value }
+        store.edit { it[key] = value }
 
     private suspend fun put(key: Preferences.Key<Long>, value: Long) =
-        context.settingsStore.edit { it[key] = value }
+        store.edit { it[key] = value }
 
     private object Keys {
         val offlineMode = booleanPreferencesKey("offline_mode")
@@ -326,5 +346,9 @@ class SettingsRepository(private val context: Context) {
         val topShade = booleanPreferencesKey("topShade")
         val topShadeHeight = intPreferencesKey("topShadeHeight")
         val topShadeStrength = floatPreferencesKey("topShadeStrength")
+        val driveAutoBackup = booleanPreferencesKey("driveAutoBackup")
+        val driveWifiOnly = booleanPreferencesKey("driveWifiOnly")
+        val driveLastBackupAt = longPreferencesKey("driveLastBackupAt")
+        val driveLastBackupStatus = stringPreferencesKey("driveLastBackupStatus")
     }
 }
