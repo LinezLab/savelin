@@ -87,10 +87,11 @@ class BackupManager(
         }
 
         // The ZIP is written straight into the envelope; no plaintext archive touches disk.
-        val sink: OutputStream = if (passphrase.isNullOrEmpty()) {
+        val pass = passphrase?.takeIf { it.isNotEmpty() }
+        val sink: OutputStream = if (pass == null) {
             CloseShieldOutputStream(output)
         } else {
-            PassphraseCrypto.sealOutput(passphrase, CloseShieldOutputStream(output))
+            PassphraseCrypto.sealOutput(pass, CloseShieldOutputStream(output))
         }
         ZipOutputStream(BufferedOutputStream(sink)).use { zip ->
             writeJson(zip, "bookmarks.json", json.encodeToString(BackupFile(BACKUP_FORMAT, bookmarks)))
@@ -120,7 +121,7 @@ class BackupManager(
         val legacyZip = read >= 2 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()
         if (!encrypted && !legacyZip) return ImportOutcome.Failure("This file is not a Sonil backup")
         if (!encrypted && !allowLegacy) return ImportOutcome.LegacyNeedsConfirmation
-        if (encrypted && passphrase.isNullOrEmpty()) return ImportOutcome.PassphraseRequired
+        if (encrypted && (passphrase == null || passphrase.isEmpty())) return ImportOutcome.PassphraseRequired
 
         val stream: InputStream = try {
             if (encrypted) PassphraseCrypto.openInput(passphrase!!, raw) else raw
@@ -191,7 +192,7 @@ class BackupManager(
         }
     }
 
-    private fun applyParsed(
+    private suspend fun applyParsed(
         parsed: BackupFile,
         libraryFile: LibraryFile?,
         settingsFile: SettingsFile?,
@@ -278,9 +279,7 @@ class BackupManager(
             }
             value?.let { pref.name to it }
         }?.toMap()
-        if (!values.isNullOrEmpty()) {
-            runBlocking(Dispatchers.IO) { settingsRepository.importAll(values) }
-        }
+        if (!values.isNullOrEmpty()) settingsRepository.importAll(values)
         return added
     }
 

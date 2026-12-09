@@ -48,7 +48,8 @@ object FileCipher {
         val parent = file.parentFile ?: file.absoluteFile.parentFile
             ?: error("File has no parent directory")
         parent.mkdirs()
-        val temp = File(parent, file.name + ".tmp")
+        // A unique temp name lets migration and a concurrent store write the same file safely.
+        val temp = File(parent, file.name + ".tmp." + java.util.UUID.randomUUID().toString().take(8))
         try {
             java.io.FileOutputStream(temp).use { out ->
                 out.write(bytes)

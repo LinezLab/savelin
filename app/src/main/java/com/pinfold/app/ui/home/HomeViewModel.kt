@@ -205,7 +205,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val app = getApplication<Application>()
         com.pinfold.app.backup.DriveTokenStore.save(app, token, System.currentTimeMillis() + 55L * 60 * 1000)
         com.pinfold.app.backup.DriveBackupScheduler.schedule(app, settings.value.driveWifiOnly)
-        com.pinfold.app.backup.DriveBackupScheduler.runNow(app, force = false)
+        com.pinfold.app.backup.DriveBackupScheduler.runNow(app, force = false, wifiOnly = settings.value.driveWifiOnly)
         settingsRepository.set("driveLastBackupStatus", "Signed in to Google Drive")
         withContext(Dispatchers.Main) { onStatus("Signed in to Google Drive") }
     }
@@ -228,7 +228,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             onStatus("Sign in to Google Drive first")
             return
         }
-        com.pinfold.app.backup.DriveBackupScheduler.runNow(app, force = true)
+        com.pinfold.app.backup.DriveBackupScheduler.runNow(app, force = true, wifiOnly = settings.value.driveWifiOnly)
         onStatus("Backup queued")
     }
 

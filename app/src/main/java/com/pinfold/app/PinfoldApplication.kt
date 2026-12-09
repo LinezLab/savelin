@@ -19,8 +19,11 @@ class PinfoldApplication : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         CrashReporter.install(this)
         AtRest.init(this)
-        // Derived caches are rebuilt from the sealed originals; discard any plaintext leftovers.
+        // Derived caches are rebuilt from the sealed originals; discard any plaintext leftovers
+        // from earlier versions (Coil disk cache, temp ZIP, staged import).
         File(cacheDir, "image_cache").deleteRecursively()
+        File(cacheDir, "sonil-backup.zip").delete()
+        File(cacheDir, "backup-import").deleteRecursively()
         MediaEncryptionMigration.ensureInBackground(this)
         GlassSettings.load(this)
         InteractionSettings.load(this)

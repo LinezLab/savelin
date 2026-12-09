@@ -149,7 +149,7 @@ class MainActivity : FragmentActivity(), DriveSignInHost {
             withContext(Dispatchers.Main) { applyImmersive(current.immersiveMode) }
             if (com.pinfold.app.backup.DriveTokenStore.load(applicationContext) != null) {
                 DriveBackupScheduler.schedule(applicationContext, current.driveWifiOnly)
-                DriveBackupScheduler.opportunistic(applicationContext)
+                DriveBackupScheduler.opportunistic(applicationContext, current.driveWifiOnly)
             }
         }
         checkClipboard()

@@ -32,16 +32,20 @@ object DriveBackupScheduler {
         WorkManager.getInstance(context).cancelUniqueWork(NOW_NAME)
     }
 
-    fun runNow(context: Context, force: Boolean) {
+    fun runNow(context: Context, force: Boolean, wifiOnly: Boolean = false) {
         val request = OneTimeWorkRequestBuilder<DriveBackupWorker>()
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+                    .build(),
+            )
             .setInputData(workDataOf(DriveBackupWorker.KEY_FORCE to force))
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(NOW_NAME, ExistingWorkPolicy.REPLACE, request)
     }
 
     /** Runs on app open only while the short-lived token from a previous sign-in is still valid. */
-    fun opportunistic(context: Context) {
-        if (DriveTokenStore.valid(context) != null) runNow(context, force = false)
+    fun opportunistic(context: Context, wifiOnly: Boolean) {
+        if (DriveTokenStore.valid(context) != null) runNow(context, force = false, wifiOnly = wifiOnly)
     }
 }
