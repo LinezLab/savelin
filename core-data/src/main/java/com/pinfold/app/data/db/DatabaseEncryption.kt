@@ -27,7 +27,16 @@ object DatabaseEncryption {
         }
 
         // A previous attempt may have swapped the file but crashed before the marker.
-        val header = dbFile.inputStream().use { it.readNBytes(16) }
+        val header = dbFile.inputStream().use { input ->
+            val out = ByteArray(16)
+            var offset = 0
+            while (offset < out.size) {
+                val read = input.read(out, offset, out.size - offset)
+                if (read < 0) break
+                offset += read
+            }
+            if (offset == out.size) out else out.copyOf(offset)
+        }
         val plaintext = header.size >= 15 && String(header, 0, 15) == "SQLite format 3"
         if (!plaintext) {
             marker.writeText("1")
