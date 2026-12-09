@@ -252,6 +252,17 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
                     }
                 }
                 SettingsRow(
+                    AppIcons.Export,
+                    Candy.Mint,
+                    "Save backup to Drive (no sign-in)",
+                    "Uses the system file picker: choose Drive as the destination. No Google sign-in needed.",
+                ) {
+                    exportPass = recoveryText
+                    exportPlain = false
+                    exportPlainConfirmed = false
+                    exportOpen = true
+                }
+                SettingsRow(
                     AppIcons.KeyRound,
                     Candy.Grape,
                     "APK identity for OAuth",
@@ -297,6 +308,11 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
                 SettingsRow(AppIcons.Wifi, Candy.Grape, "Wi-Fi only", trailing = {
                     GlassSwitch(settings.driveWifiOnly) { viewModel.setDriveWifiOnly(it) }
                 })
+                Text(
+                    "Automatic Drive backup requires a Google Cloud OAuth client registered for this app's package and SHA-1.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = clear.onGlassSoft,
+                )
                 SettingsRow(
                     AppIcons.History,
                     Candy.Lime,

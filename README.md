@@ -121,9 +121,13 @@ The Drive card reports the real status code the device returned:
 | `10` | Developer error: this APK's package name / SHA-1 is not a registered Android OAuth client | Add the SHA-1 shown in the app to the OAuth client |
 | `7` | No network connection | Reconnect and retry |
 | `403` | Drive API or the requested scope is not available to the project/account | Enable the Drive API, add the `drive.appdata` scope, add the account as a test user |
-| `12501`, `16` | The consent screen was cancelled | Tap Google Drive and approve |
+| `12501`, `16` | Sign-in/consent was cancelled or could not start: the user backed out, the consent screen failed, or the SHA-1 / test-user setup is wrong | Confirm this APK's SHA-1 is on the Android OAuth client and the account is a test user while the app is in Testing, then tap Google Drive and approve. File-picker export (below) needs none of this |
 
 Drive backup and restore use only the `drive.appdata` scope: the app can see nothing outside its own hidden app-data folder.
+
+#### Saving a backup to Drive without sign-in
+
+**Settings -> Google Drive backup -> Save backup to Drive (no sign-in)** opens Android's system file picker (Storage Access Framework) with the same encrypted backup ZIP as **Backup and export**; pick the Google Drive provider as the destination. This path needs **no Google Cloud project, OAuth client, consent screen or Google sign-in**, only the Google Drive app installed on the device. The steps and OAuth setup above are required only for automatic Drive backup and in-app restore.
 
 ## Install
 
