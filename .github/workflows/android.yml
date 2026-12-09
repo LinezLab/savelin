@@ -76,7 +76,17 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0"
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew lintDebug testDebugUnitTest --stacktrace
+      - name: Lint and unit tests
+        run: |
+          set +e
+          ./gradlew lintDebug testDebugUnitTest --stacktrace 2>&1 | tee gradle-check.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            grep -nE "^e: |error:|FAILED|Execution failed|Caused by|What went wrong|> Task .* FAILED" gradle-check.log \
+              | head -80 \
+              | while IFS= read -r line; do echo "::error::$line"; done
+          fi
+          exit "$code"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
