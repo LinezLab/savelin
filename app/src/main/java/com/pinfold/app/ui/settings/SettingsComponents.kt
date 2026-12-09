@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -48,6 +49,7 @@ import com.pinfold.app.ui.glass.GlassSlider
 import com.pinfold.app.ui.glass.GlassToggle
 import com.pinfold.app.ui.glass.pressable
 import com.pinfold.app.ui.glass.theme.Candy
+import com.pinfold.app.ui.glass.theme.SettingsPaletteScope
 import com.pinfold.app.ui.glass.theme.clear
 
 internal fun displayOption(raw: String): String =
@@ -63,20 +65,22 @@ fun SettingsScaffold(
     content: @Composable () -> Unit,
 ) {
     val scrollState = rememberScrollState()
-    Box(Modifier.fillMaxWidth()) {
-        Column(
-            Modifier.fillMaxWidth().windowInsetsPadding(topInsets)
-                .verticalScroll(scrollState, overscrollEffect = overscrollEffect, flingBehavior = flingBehavior)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                GlassBackButton(onBack = onBack)
-                Spacer(Modifier.size(14.dp))
-                Text(title, style = MaterialTheme.typography.headlineLarge, color = clear.onGlass)
+    SettingsPaletteScope {
+        Box(Modifier.fillMaxSize().background(clear.wall.first())) {
+            Column(
+                Modifier.fillMaxWidth().windowInsetsPadding(topInsets)
+                    .verticalScroll(scrollState, overscrollEffect = overscrollEffect, flingBehavior = flingBehavior)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GlassBackButton(onBack = onBack)
+                    Spacer(Modifier.size(14.dp))
+                    Text(title, style = MaterialTheme.typography.headlineLarge, color = clear.onGlass)
+                }
+                Spacer(Modifier.heightIn(min = 20.dp))
+                content()
+                Spacer(Modifier.heightIn(min = 160.dp))
             }
-            Spacer(Modifier.heightIn(min = 20.dp))
-            content()
-            Spacer(Modifier.heightIn(min = 160.dp))
         }
     }
 }
@@ -104,7 +108,7 @@ fun SettingsCard(
     Column(
         Modifier.fillMaxWidth().padding(vertical = 6.dp)
             .clip(shape)
-            .background(if (clear.dark) Color(0xFF121216) else Color(0xFFF4F4F8))
+            .background(clear.frost)
             .border(1.dp, clear.line, shape)
             .padding(contentPadding),
         verticalArrangement = verticalArrangement ?: Arrangement.Top,
@@ -169,8 +173,8 @@ fun Chevron() {
 }
 
 @Composable
-fun GlassSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
-    GlassToggle(checked = checked, onChange = onChange)
+fun GlassSwitch(checked: Boolean, onChange: (Boolean) -> Unit, accent: Color = clear.onGlass) {
+    GlassToggle(checked = checked, onChange = onChange, accent = accent)
 }
 
 @Composable
@@ -185,7 +189,7 @@ fun ChoiceTile(
     Column(
         modifier.sizeIn(minWidth = 116.dp, minHeight = 134.dp, maxWidth = 116.dp, maxHeight = 134.dp)
             .clip(shape)
-            .background(if (clear.dark) Color(0xFF121216) else Color(0xFFF4F4F8))
+            .background(clear.frost)
             .border(1.dp, clear.line, shape)
             .pressable(onClick = onClick)
             .padding(8.dp),
@@ -230,6 +234,7 @@ fun FineSlider(label: String, value: Float, range: ClosedFloatingPointRange<Floa
             onChange = onChange,
             range = range,
             modifier = Modifier.fillMaxWidth(),
+            accent = clear.onGlass,
         )
     }
 }
