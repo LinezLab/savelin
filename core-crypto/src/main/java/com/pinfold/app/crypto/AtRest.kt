@@ -21,6 +21,7 @@ object AtRest {
         private set
     private var vault: KeystoreVault? = null
     private lateinit var keyDir: File
+    private val subkeys = HashMap<Purpose, ByteArray>()
 
     @Synchronized
     fun init(context: Context) {
@@ -35,6 +36,7 @@ object AtRest {
             } else {
                 Crypto.randomBytes(32).also { masterFile.writeBytes(keystore.wrap(it)) }
             }
+            synchronized(subkeys) { subkeys.clear() }
             master = loaded
             val backupFile = File(keyDir, "backup.bin")
             backupKey = if (backupFile.exists()) keystore.unwrap(backupFile.readBytes()) else null
@@ -51,10 +53,19 @@ object AtRest {
 
     fun subkey(purpose: Purpose): ByteArray {
         val root = master ?: error("AtRest.init() has not been called")
-        return Crypto.hkdf(root, purpose.info)
+        return synchronized(subkeys) {
+            subkeys.getOrPut(purpose) { Crypto.hkdf(root, purpose.info) }
+        }
     }
 
-    fun backupKey(): ByteArray? = backupKey
+    fun backupKey(): ByteArray? = backupKey?.copyOf()
+
+    fun hasBackupKey(): Boolean = backupKey != null
+
+    /** Returns the wrapped auto-backup key, creating and persisting it on first use. */
+    fun ensureBackupKey(): ByteArray = synchronized(this) {
+        backupKey?.copyOf() ?: RecoveryKey.generate().also { saveBackupKey(it) }
+    }
 
     /** Persists the auto-backup key wrapped by the Keystore key and caches it. */
     fun saveBackupKey(key: ByteArray) {
