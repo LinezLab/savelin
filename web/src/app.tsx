@@ -1,10 +1,12 @@
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { createPortal } from 'preact/compat'
 import { APP_NAME, fetchInfo, pair, restoreSession, fetchBookmarks, fetchSettings, addLink, logout } from './lib/api'
-import type { Bookmark, ServerInfo, Settings } from './lib/api'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import type { Bookmark, ServerInfo } from './lib/api'
 import { Grid } from './components/Grid'
 import { Details } from './components/Details'
 import { PairScreen } from './components/PairScreen'
 import { Toolbar } from './components/Toolbar'
+import type { SortKey } from './components/Toolbar'
 
 type View = 'library' | 'trash'
 
@@ -12,25 +14,33 @@ export function App() {
   const [info, setInfo] = useState<ServerInfo | null>(null)
   const [paired, setPaired] = useState(false)
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([])
-  const [settings, setSettings] = useState<Settings | null>(null)
   const [query, setQuery] = useState('')
   const [importantOnly, setImportantOnly] = useState(false)
   const [view, setView] = useState<View>('library')
+  const [grid, setGrid] = useState(true)
+  const [sort, setSort] = useState<SortKey>('newest')
   const [selected, setSelected] = useState<Bookmark | null>(null)
-  const [effects, setEffects] = useState<'FULL' | 'LIGHT' | 'OFF'>('FULL')
   const [status, setStatus] = useState('Connecting…')
   const searchRef = useRef<HTMLInputElement>(null)
 
   const refresh = async () => {
     try {
-      const params: Record<string, string> = { q: query }
+      const params: Record<string, string> = { q: query, limit: '200' }
       if (importantOnly) params.important = 'true'
       if (view === 'trash') params.archived = 'true'
-      const items = await fetchBookmarks(params)
-      setBookmarks(items)
-      setStatus(`${items.length} items`)
+      // Follow the cursor so every bookmark is shown, not just the first page.
+      const all: Bookmark[] = []
+      let cursor = '0'
+      for (let page = 0; page < 50; page++) {
+        const batch = await fetchBookmarks({ ...params, cursor })
+        all.push(...batch)
+        if (batch.length < 200) break
+        cursor = String(batch[batch.length - 1].id)
+      }
+      setBookmarks(all)
+      setStatus(`${all.length} items`)
     } catch {
-      setStatus('Connection lost — retrying…')
+      setStatus('Connection lost')
     }
   }
 
@@ -40,33 +50,18 @@ export function App() {
       if (!i) { setStatus('Waiting for phone…'); return }
       const restored = await restoreSession()
       setPaired(restored)
-      if (restored) setSettings(await fetchSettings())
-      else setStatus('Pairing required')
+      if (restored) { await fetchSettings(); refresh() } else setStatus('Pairing required')
     })
   }, [])
 
   useEffect(() => { if (paired) refresh() }, [paired, query, importantOnly, view])
 
-  // Bounded polling replaces the previously fake SSE stream.
-  useEffect(() => {
-    if (!paired) return
-    const tick = () => { if (document.visibilityState === 'visible') refresh() }
-    const id = window.setInterval(tick, 8000)
-    document.addEventListener('visibilitychange', tick)
-    return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', tick) }
-  }, [paired, query, importantOnly, view])
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === '/' && document.activeElement !== searchRef.current) {
-        e.preventDefault(); searchRef.current?.focus(); return
-      }
+      const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName)
+      if (e.key === '/' && !typing) { e.preventDefault(); searchRef.current?.focus(); return }
       if (e.key === 'Escape') { setSelected(null); return }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
-        navigator.clipboard?.readText().then((t) => {
-          if (t && /^https?:\/\//.test(t.trim())) addLink(t.trim()).then(refresh)
-        })
-      }
+      if (typing) return
       if ((e.key === 'j' || e.key === 'k') && !selected) {
         const i = selected ? bookmarks.indexOf(selected) : -1
         const next = e.key === 'j' ? Math.min(bookmarks.length - 1, i + 1) : Math.max(0, i - 1)
@@ -76,7 +71,14 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [bookmarks, selected, query])
+  }, [bookmarks, selected])
+
+  const sorted = useMemo(() => {
+    const copy = [...bookmarks]
+    if (sort === 'title') copy.sort((a, b) => (a.title || a.url).localeCompare(b.title || b.url))
+    else copy.sort((a, b) => sort === 'newest' ? b.createdAt - a.createdAt : a.createdAt - b.createdAt)
+    return copy
+  }, [bookmarks, sort])
 
   const onDrop = (e: DragEvent) => {
     e.preventDefault()
@@ -84,28 +86,37 @@ export function App() {
     if (/^https?:\/\//.test(url.trim())) addLink(url.trim()).then(refresh)
   }
 
-  if (!paired) return <PairScreen info={info} onPaired={async (pin) => {
-    const ok = await pair(pin)
-    if (ok) { setPaired(true); setSettings(await fetchSettings()); refresh() }
-    return ok
-  }} />
+  if (!paired) {
+    return <PairScreen info={info} onPaired={async (pin) => {
+      const ok = await pair(pin)
+      if (ok) { setPaired(true); refresh() }
+      return ok
+    }} />
+  }
+
+  const overlayRoot = document.getElementById('overlay-root')
 
   return (
-    <div class={`app-shell effects-${effects.toLowerCase()}`}
-      onDragOver={(e) => e.preventDefault()} onDrop={onDrop as any}>
-      <Toolbar
-        name={APP_NAME} query={query} onQuery={setQuery} searchRef={searchRef}
-        importantOnly={importantOnly} onImportant={() => setImportantOnly(!importantOnly)}
-        view={view} onView={setView} effects={effects} onEffects={setEffects}
-        status={status} onAdd={(url) => addLink(url).then(refresh)}
-        onLogout={() => logout().then(() => { setPaired(false); location.reload() })}
-      />
-      {settings && <div class="ambient" data-preset={settings.backgroundType} data-theme={settings.themeMode} />}
-      <Grid items={bookmarks} onSelect={setSelected} />
-      {selected && <Details item={selected} onClose={() => setSelected(null)} onChanged={() => {
-        setSelected(null)
-        refresh()
-      }} />}
-    </div>
+    <>
+      <div class={selected ? 'app-shell is-blurred' : 'app-shell'}
+        onDragOver={(e) => e.preventDefault()} onDrop={onDrop as any}>
+        <Toolbar
+          items={bookmarks} view={view} grid={grid} sort={sort} query={query}
+          importantOnly={importantOnly} status={status} searchRef={searchRef}
+          onQuery={setQuery} onView={setView} onGrid={setGrid} onSort={setSort}
+          onImportant={() => setImportantOnly(!importantOnly)}
+          onAdd={(url) => addLink(url).then(refresh)}
+          onLogout={() => logout().then(() => { setPaired(false); location.reload() })}
+        />
+        <Grid items={sorted} grid={grid} onSelect={setSelected} />
+      </div>
+      {selected && overlayRoot && createPortal(
+        <Details item={selected} onClose={() => setSelected(null)} onChanged={() => {
+          setSelected(null)
+          refresh()
+        }} />,
+        overlayRoot,
+      )}
+    </>
   )
 }

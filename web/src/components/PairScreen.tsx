@@ -12,7 +12,7 @@ export function PairScreen({ info, onPaired }: Props) {
   }
   return (
     <div class="app-root">
-      <form class="glass pair-card" onSubmit={(e) => { e.preventDefault(); submit() }}>
+      <form class="pair-card" onSubmit={(e) => { e.preventDefault(); submit() }}>
         <h1>Sonil</h1>
         <p class="status">Enter the 6-digit PIN shown on your phone.</p>
         <input class="pin" inputMode="numeric" maxLength={6} value={pin}
@@ -20,7 +20,7 @@ export function PairScreen({ info, onPaired }: Props) {
           aria-label="Pairing PIN" autofocus />
         {error && <p class="error">{error}</p>}
         {info && <p class="fingerprint">Cert: {info.fingerprint.slice(0, 16)}…</p>}
-        <button class="chip primary" type="submit">Connect</button>
+        <button class="btn primary" type="submit">Connect</button>
       </form>
     </div>
   )

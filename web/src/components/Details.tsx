@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks'
 import type { Bookmark } from '../lib/api'
-import { updateBookmark, archiveBookmark, restoreBookmark } from '../lib/api'
+import { archiveBookmark, restoreBookmark, updateBookmark } from '../lib/api'
+import { icon } from '../lib/icons'
 
 interface Props { item: Bookmark; onClose: () => void; onChanged: () => void }
 
@@ -28,19 +29,23 @@ export function Details({ item, onClose, onChanged }: Props) {
   }))
 
   return (
-    <div class="overlay" onClick={onClose}>
-      <section class="details glass" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Bookmark details">
-        <button class="chip close" onClick={onClose} aria-label="Close details">✕</button>
-        {item.imageWidth > 0 && <img class="hero" src={`/images/${item.id}`} alt="" width={item.imageWidth} height={item.imageHeight} />}
-        <h1>{item.title || item.url}</h1>
-        {(item.siteName || item.platform) && <p class="source">{item.siteName || item.platform}{item.author ? ` · ${item.author}` : ''}</p>}
-        <div class="stats">
+    <div class="detail-overlay" onClick={onClose} role="presentation">
+      <section class="detail-panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Bookmark details">
+        <div class="detail-head">
+          <span class="detail-source">{item.siteName || item.platform || 'Link'}</span>
+          <button class="icon-btn ghost" onClick={onClose} aria-label="Close details"
+            dangerouslySetInnerHTML={{ __html: icon('x', 18) }} />
+        </div>
+        {item.imageWidth > 0 && (
+          <img class="detail-hero" src={`/images/${item.id}`} alt="" width={item.imageWidth} height={item.imageHeight} />
+        )}
+        {item.description && <p class="detail-description">{item.description}</p>}
+        {item.caption && <p class="detail-caption">{item.caption}</p>}
+        <div class="detail-stats">
           {item.postedAt && <span>{item.postedAt}</span>}
           {item.likesText && <span>♥ {item.likesText}</span>}
           {item.commentsText && <span>💬 {item.commentsText}</span>}
         </div>
-        {item.description && <p class="description">{item.description}</p>}
-        {item.caption && <p class="caption">{item.caption}</p>}
 
         <label class="field">
           <span>Title</span>
@@ -56,16 +61,20 @@ export function Details({ item, onClose, onChanged }: Props) {
         </label>
         {error && <p class="error">{error}</p>}
 
-        <div class="actions">
-          <button class="chip primary" disabled={busy} onClick={save}>Save</button>
-          <button class="chip" disabled={busy} onClick={() => run(() => updateBookmark(item.id, { important: !item.important }))}>
-            {item.important ? 'Unstar' : 'Star'}
-          </button>
+        <div class="detail-actions">
+          <button class="btn primary" disabled={busy} onClick={save}>Save</button>
+          <button class="btn icon" disabled={busy} aria-label={item.important ? 'Unstar' : 'Star'}
+            dangerouslySetInnerHTML={{ __html: icon('star', 16) }}
+            onClick={() => run(() => updateBookmark(item.id, { important: !item.important }))} />
           {item.archived
-            ? <button class="chip" disabled={busy} onClick={() => run(() => restoreBookmark(item.id))}>Restore</button>
-            : <button class="chip" disabled={busy} onClick={() => run(() => archiveBookmark(item.id))}>Move to Trash</button>}
-          <button class="chip" onClick={() => navigator.clipboard?.writeText(item.url)}>Copy link</button>
-          <a class="chip" href={item.url} target="_blank" rel="noopener noreferrer">Open</a>
+            ? <button class="btn icon" disabled={busy} aria-label="Restore"
+                dangerouslySetInnerHTML={{ __html: icon('archive', 16) }}
+                onClick={() => run(() => restoreBookmark(item.id))} />
+            : <button class="btn icon" disabled={busy} aria-label="Move to Trash"
+                dangerouslySetInnerHTML={{ __html: icon('trash', 16) }}
+                onClick={() => run(() => archiveBookmark(item.id))} />}
+          <a class="btn icon" href={item.url} target="_blank" rel="noopener noreferrer" aria-label="Open link"
+            dangerouslySetInnerHTML={{ __html: icon('open', 16) }} />
         </div>
       </section>
     </div>
