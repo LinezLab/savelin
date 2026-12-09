@@ -66,12 +66,11 @@ class FaviconStore(
             Bitmap.createScaledBitmap(decoded, width, height, true)
         }
         val out = File(pathFor(host))
-        val temp = File(dir, "${out.nameWithoutExtension}.part")
-        temp.outputStream().use { scaled.compress(Bitmap.CompressFormat.WEBP, 80, it) }
-        if (temp.exists() && !temp.renameTo(out)) {
-            out.delete()
-            temp.renameTo(out)
+        val encoded = java.io.ByteArrayOutputStream().use { stream ->
+            scaled.compress(Bitmap.CompressFormat.WEBP, 80, stream)
+            stream.toByteArray()
         }
+        EncryptedMedia.write(out, encoded)
         return out.absolutePath.takeIf { File(it).exists() }
     }
 

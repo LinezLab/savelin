@@ -289,7 +289,7 @@ internal suspend fun loadMesh(context: Context, id: Long, path: String): ImageBi
     cachedMesh(id)?.let { return@withContext it }
     try {
         val request = ImageRequest.Builder(context)
-            .data(File(path))
+            .data(com.pinfold.app.ui.components.SealedFile(File(path)))
             .size(MESH_DECODE_SIZE)
             .allowHardware(false)
             .build()

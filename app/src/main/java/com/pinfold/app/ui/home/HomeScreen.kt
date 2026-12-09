@@ -67,6 +67,7 @@ import com.pinfold.app.ui.components.DiagnosticsToast
 import com.pinfold.app.ui.components.GlassMenuItem
 import com.pinfold.app.ui.components.GlassMenuOverlay
 import com.pinfold.app.ui.components.ReminderPickerDialog
+import com.pinfold.app.ui.components.SealedFile
 import com.pinfold.app.ui.components.rememberIosFlingBehavior
 import com.pinfold.app.ui.components.rememberIosOverscrollEffect
 import com.pinfold.app.ui.glass.glassOverscrollLayer
@@ -225,7 +226,7 @@ fun HomeScreen(
                         item.bookmark.imagePath?.let { path ->
                             if (File(path).exists()) {
                                 ImageRequest.Builder(context)
-                                    .data(File(path))
+                                    .data(SealedFile(File(path)))
                                     // The file path is stable across refetches, so include the
                                     // row version to stop Coil serving the previous image.
                                     .memoryCacheKey(path + "#" + item.bookmark.updatedAt)
@@ -370,7 +371,7 @@ internal fun BookmarkCard(
                         icon = {
                             if (faviconPath != null) {
                                 AsyncImage(
-                                    model = faviconPath,
+                                    model = SealedFile(File(faviconPath)),
                                     contentDescription = sourceName,
                                     modifier = Modifier.size(14.dp).clip(CircleShape),
                                 )

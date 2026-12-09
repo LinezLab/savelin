@@ -27,8 +27,9 @@ class ImageStore(private val context: Context, private val client: OkHttpClient)
     fun existing(id: Long): StoredImage? {
         val file = File(pathFor(id))
         if (!file.exists()) return null
+        val bytes = EncryptedMedia.read(file) ?: return null
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.absolutePath, options)
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
         if (options.outWidth <= 0) return null
         return StoredImage(file.absolutePath, options.outWidth, options.outHeight, "", blurPreviewPathFor(file.absolutePath))
     }
@@ -44,14 +45,11 @@ class ImageStore(private val context: Context, private val client: OkHttpClient)
         val decoded = decode(bytes) ?: return null
         val scaled = scale(decoded)
         val final = File(pathFor(id))
-        val temp = File(dir, "$id.part")
-        temp.outputStream().use { stream ->
+        val encoded = java.io.ByteArrayOutputStream().use { stream ->
             scaled.compress(Bitmap.CompressFormat.WEBP, 80, stream)
+            stream.toByteArray()
         }
-        if (temp.exists() && temp.renameTo(final).not()) {
-            final.delete()
-            temp.renameTo(final)
-        }
+        EncryptedMedia.write(final, encoded)
         val blur = generateBlurPreview(scaled, final.absolutePath)
         return StoredImage(final.absolutePath, scaled.width, scaled.height, Blurhash.encode(scaled), blur)
     }
@@ -61,7 +59,7 @@ class ImageStore(private val context: Context, private val client: OkHttpClient)
      * caller has already written the full image to [source]; [id] selects its sibling preview file.
      */
     fun createBlurPreview(id: Long, source: File): String {
-        val bitmap = BitmapFactory.decodeFile(source.absolutePath) ?: return ""
+        val bitmap = EncryptedMedia.decodeBitmap(source) ?: return ""
         return generateBlurPreview(scale(bitmap), pathFor(id))
     }
 
@@ -112,12 +110,11 @@ class ImageStore(private val context: Context, private val client: OkHttpClient)
             val outBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             outBitmap.setPixels(blurred, 0, width, 0, 0, width, height)
             val out = File(blurPreviewPathFor(imagePath))
-            val temp = File(out.parentFile ?: dir, out.nameWithoutExtension + ".part")
-            temp.outputStream().use { outBitmap.compress(Bitmap.CompressFormat.WEBP, 70, it) }
-            if (temp.exists() && temp.renameTo(out).not()) {
-                out.delete()
-                temp.renameTo(out)
+            val encoded = java.io.ByteArrayOutputStream().use { stream ->
+                outBitmap.compress(Bitmap.CompressFormat.WEBP, 70, stream)
+                stream.toByteArray()
             }
+            EncryptedMedia.write(out, encoded)
             out.absolutePath
         }.getOrDefault("")
     }

@@ -287,14 +287,18 @@ class LaptopApi(
     private fun serveImage(id: Long): HttpResponse {
         val f = imagePath(id)
         if (!f.exists()) return json(404, "{\"error\":\"not_found\"}")
-        return LanHttp.bytes(200, "image/webp", f.readBytes(), mapOf("Cache-Control" to "private, max-age=3600"))
+        val bytes = runCatching { com.pinfold.app.network.image.EncryptedMedia.readOrThrow(f) }
+            .getOrElse { return json(404, "{\"error\":\"not_found\"}") }
+        return LanHttp.bytes(200, "image/webp", bytes, mapOf("Cache-Control" to "private, max-age=3600"))
     }
 
     private fun serveFavicon(rawHost: String): HttpResponse {
         val host = rawHost.replace(Regex("[^a-zA-Z0-9.-]"), "")
         val f = faviconPath(host)
         if (!f.exists()) return json(404, "{\"error\":\"not_found\"}")
-        return LanHttp.bytes(200, "image/webp", f.readBytes(), mapOf("Cache-Control" to "public, max-age=86400"))
+        val bytes = runCatching { com.pinfold.app.network.image.EncryptedMedia.readOrThrow(f) }
+            .getOrElse { return json(404, "{\"error\":\"not_found\"}") }
+        return LanHttp.bytes(200, "image/webp", bytes, mapOf("Cache-Control" to "public, max-age=86400"))
     }
 
     private fun settings(): HttpResponse {

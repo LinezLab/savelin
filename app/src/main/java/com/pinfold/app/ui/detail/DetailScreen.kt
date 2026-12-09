@@ -91,6 +91,7 @@ import com.pinfold.app.ui.components.DiagnosticsToast
 import com.pinfold.app.ui.components.GlassMenuItem
 import com.pinfold.app.ui.components.GlassMenuOverlay
 import com.pinfold.app.ui.components.ReminderPickerDialog
+import com.pinfold.app.ui.components.SealedFile
 import com.pinfold.app.ui.components.shareText
 import com.pinfold.app.ui.glass.GlassCircle
 import com.pinfold.app.ui.glass.GlassHost
@@ -520,7 +521,7 @@ private fun DetailTitleRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (faviconPath != null) {
                     AsyncImage(
-                        model = ImageRequest.Builder(context).data(faviconPath).build(),
+                        model = ImageRequest.Builder(context).data(SealedFile(File(faviconPath))).build(),
                         contentDescription = null,
                         modifier = Modifier.size(14.dp).clip(CircleShape),
                     )
@@ -749,7 +750,7 @@ private fun BoxScope.SharpHero(
     ) {
         if (path != null) {
             AsyncImage(
-                model = ImageRequest.Builder(context).data(File(path)).memoryCacheKey(cacheKey).build(),
+                model = ImageRequest.Builder(context).data(SealedFile(File(path))).memoryCacheKey(cacheKey).build(),
                 contentDescription = null,
                 contentScale = heroScale,
                 modifier = Modifier.fillMaxSize()

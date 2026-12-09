@@ -213,8 +213,9 @@ class ReminderReceiver : BroadcastReceiver() {
         val file = File(path)
         if (!file.exists() || !file.isFile) return null
         return runCatching {
+            val bytes = com.pinfold.app.network.image.EncryptedMedia.read(file) ?: return@runCatching null
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(path, bounds)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
             val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
             if (maxDim <= 0) {
                 null
@@ -222,7 +223,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 val options = BitmapFactory.Options().apply {
                     inSampleSize = sampleSizeFor(maxDim, LARGE_ICON_TARGET_PX)
                 }
-                BitmapFactory.decodeFile(path, options)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
             }
         }.getOrNull()
     }

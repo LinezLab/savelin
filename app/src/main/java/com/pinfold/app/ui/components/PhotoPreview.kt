@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.pinfold.app.network.image.Blurhash
+import com.pinfold.app.network.image.EncryptedMedia
 import com.pinfold.app.network.image.ImageStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -26,7 +27,7 @@ fun rememberPhotoPreview(imagePath: String?, blurhash: String?): ImageBitmap? {
             val source = imagePath?.takeIf { it.isNotBlank() }
             val blurFile = source?.let { ImageStore.blurPreviewPathFor(it) }?.takeIf { File(it).exists() }
             val bitmap = if (blurFile != null) {
-                runCatching { BitmapFactory.decodeFile(blurFile) }.getOrNull()
+                EncryptedMedia.decodeBitmap(File(blurFile))
             } else {
                 blurhash?.takeIf { it.length >= 6 }?.let { Blurhash.decode(it, 48, 48) }
             }

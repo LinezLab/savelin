@@ -43,16 +43,20 @@ object LaptopCert {
         // addresses as subjectAltName entries, and older installs may hold a certificate from
         // a previous implementation that browsers refuse.
         val pair = if (!regenerate && keyFile.exists() && publicFile.exists()) {
-            readKeyPair(keyFile.readBytes(), publicFile.readBytes())
+            readKeyPair(readStored(keyFile), readStored(publicFile)).also {
+                // Re-seal a key pair written before file encryption existed.
+                resealIfPlaintext(keyFile)
+                resealIfPlaintext(publicFile)
+            }
         } else {
             generateKey().also {
-                keyFile.writeBytes(it.private.encoded)
-                publicFile.writeBytes(it.public.encoded)
+                writeStored(keyFile, it.private.encoded)
+                writeStored(publicFile, it.public.encoded)
             }
         }
         val cert = generateCert(pair, hostnames, addresses)
         certFile.writeBytes(cert.encoded)
-        val key = readPrivateKey(keyFile.readBytes())
+        val key = readPrivateKey(readStored(keyFile))
 
         val ks = KeyStore.getInstance("PKCS12")
         ks.load(null, PASSWORD.toCharArray())
@@ -116,6 +120,39 @@ object LaptopCert {
 
     private fun readPrivateKey(bytes: ByteArray): java.security.PrivateKey =
         KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(bytes))
+
+    private fun filesKey(): ByteArray? =
+        if (com.pinfold.app.crypto.AtRest.isReady()) {
+            com.pinfold.app.crypto.AtRest.subkey(com.pinfold.app.crypto.AtRest.Purpose.FILES)
+        } else {
+            null
+        }
+
+    private fun readStored(file: File): ByteArray =
+        filesKey()?.let { com.pinfold.app.crypto.FileCipher.openFile(it, file) } ?: file.readBytes()
+
+    private fun writeStored(file: File, bytes: ByteArray) {
+        val key = filesKey()
+        if (key == null) {
+            com.pinfold.app.crypto.FileCipher.writeAtomically(file, bytes)
+        } else {
+            com.pinfold.app.crypto.FileCipher.writeAtomically(
+                file,
+                com.pinfold.app.crypto.FileCipher.sealBytes(
+                    key,
+                    bytes,
+                    com.pinfold.app.crypto.FileCipher.aadFor(file),
+                ),
+            )
+        }
+    }
+
+    private fun resealIfPlaintext(file: File) {
+        val key = filesKey() ?: return
+        if (!com.pinfold.app.crypto.FileCipher.isEncrypted(file)) {
+            com.pinfold.app.crypto.FileCipher.sealFile(key, file)
+        }
+    }
 
     /** Rebuilds the key pair from the stored private key and public key. */
     private fun readKeyPair(privateBytes: ByteArray, publicBytes: ByteArray): KeyPair {
