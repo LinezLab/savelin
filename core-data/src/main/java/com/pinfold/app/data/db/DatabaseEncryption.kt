@@ -41,7 +41,7 @@ object DatabaseEncryption {
         dbFile.parentFile?.mkdirs()
 
         val plainHelper: SupportSQLiteOpenHelper = SupportOpenHelperFactory(ByteArray(0))
-            .create(dbFile.absolutePath, noopCallback())
+            .create(helperConfig(context, dbFile))
         val plain = plainHelper.writableDatabase
         plain.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
         val expectedBookmarks = count(plain, "bookmarks")
@@ -54,7 +54,7 @@ object DatabaseEncryption {
         plainHelper.close()
 
         val checkHelper = SupportOpenHelperFactory(passphrase)
-            .create(work.absolutePath, noopCallback())
+            .create(helperConfig(context, work))
         val check = checkHelper.writableDatabase
         val integrity = check.query("PRAGMA integrity_check").use { c ->
             if (c.moveToFirst()) c.getString(0) else "no result"
@@ -85,4 +85,10 @@ object DatabaseEncryption {
             override fun onCreate(db: SupportSQLiteDatabase) {}
             override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {}
         }
+
+    private fun helperConfig(context: Context, file: File): SupportSQLiteOpenHelper.Configuration =
+        SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(file.absolutePath)
+            .callback(noopCallback())
+            .build()
 }
