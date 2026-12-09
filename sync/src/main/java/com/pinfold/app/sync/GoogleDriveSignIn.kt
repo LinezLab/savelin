@@ -11,7 +11,6 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.fragment.app.FragmentActivity
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
-import com.google.android.gms.auth.api.signin.SignInStatusCodes
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.common.api.ApiException
@@ -22,14 +21,17 @@ import java.security.MessageDigest
 sealed interface SignInResult {
     data class Success(val token: String) : SignInResult
     data class Failure(val message: String, val code: Int) : SignInResult
-    data class Cancelled(val code: Int = SignInStatusCodes.SIGN_IN_CANCELLED) : SignInResult
+    data class Cancelled(val code: Int = SIGN_IN_CANCELLED) : SignInResult
 }
 
 /** HTTP-style status Google returns when the Drive API or the requested scope is not available. */
 const val HTTP_FORBIDDEN = 403
 
+/** SignInStatusCodes.SIGN_IN_CANCELLED: the consent screen was dismissed. */
+const val SIGN_IN_CANCELLED = 12501
+
 fun isSignInCancellation(code: Int): Boolean =
-    code == SignInStatusCodes.SIGN_IN_CANCELLED || code == CommonStatusCodes.CANCELED
+    code == SIGN_IN_CANCELLED || code == CommonStatusCodes.CANCELED
 
 /**
  * Explains a Google sign-in status code. The code is always the one the device returned
