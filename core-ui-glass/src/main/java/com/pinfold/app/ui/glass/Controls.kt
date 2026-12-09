@@ -61,7 +61,7 @@ import kotlinx.coroutines.flow.collectLatest
 private fun Modifier.thumb(drag: DampedDragAnimation, track: com.kyant.backdrop.backdrops.LayerBackdrop, lensHeight: Float, lensAmount: Float, trackScale: Float): Modifier {
     val backdrop = LocalBackdrop.current
     val style = GlassSettings.style
-    val rest = if (clear.dark) Color.White else Color(0xFF172033)
+    val rest = clear.onGlass
     return drawBackdrop(
         backdrop = rememberCombinedBackdrop(
             backdrop,
@@ -103,7 +103,7 @@ private fun Modifier.thumb(drag: DampedDragAnimation, track: com.kyant.backdrop.
 @Composable
 fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, accent: Color = Candy.Mint) {
     val c = clear
-    val track = if (c.dark) Color(0xFF787880).copy(0.36f) else Color(0xFF787878).copy(0.35f)
+    val track = c.onGlass.copy(alpha = if (c.dark) 0.24f else 0.20f)
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val haptics = LocalHaptics.current
@@ -175,7 +175,7 @@ fun GlassSlider(
     accent: Color = Candy.Sky,
 ) {
     val c = clear
-    val track = if (c.dark) Color(0xFF787880).copy(0.36f) else Color(0xFF787878).copy(0.35f)
+    val track = c.onGlass.copy(alpha = if (c.dark) 0.24f else 0.20f)
     val trackLayer = rememberLayerBackdrop()
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
         val width = constraints.maxWidth.coerceAtLeast(1)
