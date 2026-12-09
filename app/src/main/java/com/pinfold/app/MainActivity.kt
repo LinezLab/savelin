@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -13,7 +12,10 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -40,7 +42,6 @@ import kotlinx.coroutines.withContext
 class MainActivity : FragmentActivity(), DriveSignInHost {
     override val driveSignIn = GoogleDriveSignIn(this)
     private val requestNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    private var activeTheme: String? = null
     private var immersiveEnabled = false
     private val incomingShare = MutableStateFlow<String?>(null)
     private val clipboardShare = MutableStateFlow<Pair<String, Long>?>(null)
@@ -70,25 +71,7 @@ class MainActivity : FragmentActivity(), DriveSignInHost {
         val initialTheme = runBlocking(Dispatchers.IO) {
             repository.settings.map { it.themeMode }.first()
         }
-        activeTheme = initialTheme
-        val dark = when (initialTheme) {
-            "LIGHT" -> false
-            "DARK" -> true
-            else -> resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        }
-
-        lifecycleScope.launch {
-            repository.settings
-                .map { it.themeMode }
-                .distinctUntilChanged()
-                .collect { mode ->
-                    val previous = activeTheme
-                    activeTheme = mode
-                    if (previous != null && previous != mode) {
-                        recreate()
-                    }
-                }
-        }
+        val themeMode = repository.settings.map { it.themeMode }.distinctUntilChanged()
 
         lifecycleScope.launch {
             repository.settings
@@ -109,6 +92,17 @@ class MainActivity : FragmentActivity(), DriveSignInHost {
         incomingShare.value = sharedText(intent)
         readOpenIntent(intent)
         setContent {
+            val mode by themeMode.collectAsState(initial = initialTheme)
+            val dark = when (mode) {
+                "LIGHT" -> false
+                "DARK" -> true
+                else -> isSystemInDarkTheme()
+            }
+            LaunchedEffect(dark) {
+                val controller = WindowInsetsControllerCompat(window, window.decorView)
+                controller.isAppearanceLightStatusBars = !dark
+                controller.isAppearanceLightNavigationBars = !dark
+            }
             SavelinTheme(dark = dark) {
                 ProvideGlassHaptics {
                     App(
@@ -198,14 +192,5 @@ class MainActivity : FragmentActivity(), DriveSignInHost {
         it.getStringExtra(Intent.EXTRA_TEXT)
             ?: it.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
             ?: it.getStringExtra(Intent.EXTRA_SUBJECT)
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        activeTheme?.let { outState.putString(KEY_THEME, it) }
-    }
-
-    private companion object {
-        const val KEY_THEME = "activeTheme"
     }
 }

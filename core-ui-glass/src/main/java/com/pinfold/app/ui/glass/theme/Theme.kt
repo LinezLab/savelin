@@ -1,20 +1,30 @@
 package com.pinfold.app.ui.glass.theme
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.pinfold.app.ui.glass.Fluid
+import com.pinfold.app.ui.glass.MotionSettings
 import com.pinfold.app.ui.glass.R
+import com.pinfold.app.ui.glass.SpringMotion
 
 object Candy {
     val Tomato = Color(0xFFFF5B4F)
@@ -106,56 +116,129 @@ val clear: ClearColors @Composable get() = LocalClearColors.current
 
 @Composable
 fun ProvideGlassTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    androidx.compose.runtime.CompositionLocalProvider(LocalClearColors provides if (dark) DarkClear else LightClear, content = content)
+    CompositionLocalProvider(LocalClearColors provides if (dark) DarkClear else LightClear, content = content)
+}
+
+private val LightScheme = lightColorScheme(
+    primary = Candy.Sky,
+    onPrimary = Color.White,
+    secondary = Candy.Mint,
+    onSecondary = Color.White,
+    tertiary = Candy.Grape,
+    onTertiary = Color.White,
+    background = LightClear.wall[LightClear.wall.lastIndex],
+    onBackground = LightClear.ink,
+    surface = LightClear.frost,
+    onSurface = LightClear.ink,
+    surfaceVariant = LightClear.glass,
+    onSurfaceVariant = LightClear.inkSoft,
+    outline = LightClear.line,
+    outlineVariant = LightClear.line,
+    error = Candy.Tomato,
+    onError = Color.White,
+)
+
+private val DarkScheme = darkColorScheme(
+    primary = Candy.Sky,
+    onPrimary = Color.White,
+    secondary = Candy.Mint,
+    onSecondary = Color.White,
+    tertiary = Candy.Grape,
+    onTertiary = Color.White,
+    background = DarkClear.wall[DarkClear.wall.lastIndex],
+    onBackground = DarkClear.ink,
+    surface = DarkClear.frost,
+    onSurface = DarkClear.ink,
+    surfaceVariant = DarkClear.glass,
+    onSurfaceVariant = DarkClear.inkSoft,
+    outline = DarkClear.line,
+    outlineVariant = DarkClear.line,
+    error = Candy.Tomato,
+    onError = Color.White,
+)
+
+private fun lerp(start: Float, stop: Float, fraction: Float): Float = start + (stop - start) * fraction
+
+/**
+ * A theme halfway between light and dark: every glass colour is interpolated, and the wall/bloom
+ * lists are matched index by index (a shorter list repeats its last entry). [darkMode] comes from
+ * the requested mode rather than from [t], so branches that read it switch immediately instead of
+ * flipping halfway through the morph.
+ */
+internal fun lerpClear(light: ClearColors, dark: ClearColors, t: Float, darkMode: Boolean): ClearColors {
+    val wall = List(maxOf(light.wall.size, dark.wall.size)) { i ->
+        lerpColor(
+            light.wall.getOrElse(i) { light.wall.lastOrNull() ?: Color.Transparent },
+            dark.wall.getOrElse(i) { dark.wall.lastOrNull() ?: Color.Transparent },
+            t,
+        )
+    }
+    val blooms = List(maxOf(light.blooms.size, dark.blooms.size)) { i ->
+        val a = light.blooms.getOrElse(i) { light.blooms.lastOrNull() ?: (Color.Transparent to 0f) }
+        val b = dark.blooms.getOrElse(i) { dark.blooms.lastOrNull() ?: (Color.Transparent to 0f) }
+        lerpColor(a.first, b.first, t) to lerp(a.second, b.second, t)
+    }
+    return ClearColors(
+        dark = darkMode,
+        wall = wall,
+        blooms = blooms,
+        hero = lerpColor(light.hero, dark.hero, t),
+        heroGlow = lerpColor(light.heroGlow, dark.heroGlow, t),
+        ink = lerpColor(light.ink, dark.ink, t),
+        inkSoft = lerpColor(light.inkSoft, dark.inkSoft, t),
+        onGlass = lerpColor(light.onGlass, dark.onGlass, t),
+        onGlassSoft = lerpColor(light.onGlassSoft, dark.onGlassSoft, t),
+        inkFaint = lerpColor(light.inkFaint, dark.inkFaint, t),
+        line = lerpColor(light.line, dark.line, t),
+        glass = lerpColor(light.glass, dark.glass, t),
+        rim = lerpColor(light.rim, dark.rim, t),
+        frost = lerpColor(light.frost, dark.frost, t),
+        desk = lerpColor(light.desk, dark.desk, t),
+        capsule = lerpColor(light.capsule, dark.capsule, t),
+    )
+}
+
+/**
+ * Interpolates every role [SavelinTheme] sets explicitly; the remaining roles come from the target
+ * scheme, so a half-morphed theme is always a complete, valid [ColorScheme].
+ */
+internal fun lerpScheme(light: ColorScheme, dark: ColorScheme, t: Float, darkMode: Boolean): ColorScheme {
+    val base = if (darkMode) dark else light
+    return base.copy(
+        primary = lerpColor(light.primary, dark.primary, t),
+        onPrimary = lerpColor(light.onPrimary, dark.onPrimary, t),
+        secondary = lerpColor(light.secondary, dark.secondary, t),
+        onSecondary = lerpColor(light.onSecondary, dark.onSecondary, t),
+        tertiary = lerpColor(light.tertiary, dark.tertiary, t),
+        onTertiary = lerpColor(light.onTertiary, dark.onTertiary, t),
+        background = lerpColor(light.background, dark.background, t),
+        onBackground = lerpColor(light.onBackground, dark.onBackground, t),
+        surface = lerpColor(light.surface, dark.surface, t),
+        onSurface = lerpColor(light.onSurface, dark.onSurface, t),
+        surfaceVariant = lerpColor(light.surfaceVariant, dark.surfaceVariant, t),
+        onSurfaceVariant = lerpColor(light.onSurfaceVariant, dark.onSurfaceVariant, t),
+        outline = lerpColor(light.outline, dark.outline, t),
+        outlineVariant = lerpColor(light.outlineVariant, dark.outlineVariant, t),
+        error = lerpColor(light.error, dark.error, t),
+        onError = lerpColor(light.onError, dark.onError, t),
+    )
 }
 
 /**
  * The single theme entry point for the app: glass colours and Material 3 colours share the same
  * ink, so text on cards, fields, dialogs and toggles stays legible over the aurora in both themes.
+ * Switching light/dark morphs every colour over 420 ms instead of recreating the activity.
  */
 @Composable
 fun SavelinTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val colors = if (dark) DarkClear else LightClear
-    val scheme = if (dark) {
-        darkColorScheme(
-            primary = Candy.Sky,
-            onPrimary = Color.White,
-            secondary = Candy.Mint,
-            onSecondary = Color.White,
-            tertiary = Candy.Grape,
-            onTertiary = Color.White,
-            background = colors.wall[colors.wall.lastIndex],
-            onBackground = colors.ink,
-            surface = colors.frost,
-            onSurface = colors.ink,
-            surfaceVariant = colors.glass,
-            onSurfaceVariant = colors.inkSoft,
-            outline = colors.line,
-            outlineVariant = colors.line,
-            error = Candy.Tomato,
-            onError = Color.White,
-        )
-    } else {
-        lightColorScheme(
-            primary = Candy.Sky,
-            onPrimary = Color.White,
-            secondary = Candy.Mint,
-            onSecondary = Color.White,
-            tertiary = Candy.Grape,
-            onTertiary = Color.White,
-            background = colors.wall[colors.wall.lastIndex],
-            onBackground = colors.ink,
-            surface = colors.frost,
-            onSurface = colors.ink,
-            surfaceVariant = colors.glass,
-            onSurfaceVariant = colors.inkSoft,
-            outline = colors.line,
-            outlineVariant = colors.line,
-            error = Candy.Tomato,
-            onError = Color.White,
-        )
-    }
-    androidx.compose.runtime.CompositionLocalProvider(LocalClearColors provides colors) {
+    val t by animateFloatAsState(
+        targetValue = if (dark) 1f else 0f,
+        animationSpec = if (MotionSettings.reduceMotion) tween(SpringMotion.ReduceMs, easing = LinearEasing) else tween(420, easing = Fluid.Ease),
+        label = "themeMorph",
+    )
+    val colors = lerpClear(LightClear, DarkClear, t, dark)
+    val scheme = lerpScheme(LightScheme, DarkScheme, t, dark)
+    CompositionLocalProvider(LocalClearColors provides colors) {
         MaterialTheme(
             colorScheme = scheme,
             typography = Typography(fontFamily = Outfit),
