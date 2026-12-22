@@ -59,12 +59,11 @@ jobs:
           name: web-dist
           path: web/dist/
 
-  # Advisory: lint and unit tests report problems but do not block the APK build or the release.
+  # Quality gate: lint and unit tests must pass before the release can build.
   check:
     name: Lint and unit tests
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
