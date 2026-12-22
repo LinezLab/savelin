@@ -103,8 +103,9 @@ fun HomeScreen(
 ) {
     val allItems by viewModel.items.collectAsState()
     val privateItems by viewModel.privateItems.collectAsState()
+    val vaultItems by viewModel.vaultItems.collectAsState()
     val settings by viewModel.settings.collectAsState()
-    val items = if (privateOnly) privateItems else if (settings.privateVault) (allItems + privateItems).distinctBy { it.bookmark.id } else allItems
+    val items = if (privateOnly) vaultItems else if (settings.privateVault) (allItems + privateItems).distinctBy { it.bookmark.id } else allItems
     val distinctItems = remember(items) { items.distinctBy { it.bookmark.id } }
     val query by viewModel.searchQuery.collectAsState()
     val searchActive by viewModel.searchActive.collectAsState()

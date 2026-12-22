@@ -374,7 +374,7 @@ fun App(
                             onOpen = { detail = it; selectedIds = emptySet() },
                             selectedIds = selectedIds,
                             onStartSelection = { id -> selectedIds = setOf(id) },
-                            onToggleSelected = { id -> if (id in selectedIds) selectedIds - id else selectedIds + id },
+                            onToggleSelected = { id -> selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id },
                             immersiveTopPadding = immersiveTopPadding,
                         )
                     }

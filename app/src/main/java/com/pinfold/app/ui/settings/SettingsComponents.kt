@@ -208,7 +208,7 @@ fun SettingsSectionHeader(text: String) {
         text.uppercase(),
         style = ClearType.Caption.copy(letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium),
         color = settingsColors.inkSoft,
-        modifier = Modifier.padding(start = 18.dp, top = 6.dp, bottom = -6.dp),
+        modifier = Modifier.padding(start = 18.dp, top = 4.dp, bottom = 2.dp),
     )
 }
 
