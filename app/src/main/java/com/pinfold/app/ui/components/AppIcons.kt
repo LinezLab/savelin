@@ -91,6 +91,8 @@ object AppIcons {
     @DrawableRes val Image = R.drawable.ic_image
     @DrawableRes val Clock = R.drawable.ic_clock
     @DrawableRes val Expand = R.drawable.ic_chevron_down
+    @DrawableRes val Person = R.drawable.ic_user
+    @DrawableRes val Chevron = R.drawable.ic_chevron_right
 
     @Composable
     fun Icon(

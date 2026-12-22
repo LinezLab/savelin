@@ -17,6 +17,8 @@ class BookmarkRepository(
     fun observeImportant(): Flow<List<BookmarkWithTags>> = bookmarks.observeImportant()
     fun observeArchived(): Flow<List<BookmarkWithTags>> = bookmarks.observeArchived()
     fun search(query: String): Flow<List<BookmarkWithTags>> = bookmarks.search(sanitizeFts(query))
+    fun searchAll(query: String): Flow<List<BookmarkWithTags>> = bookmarks.searchAll(sanitizeFts(query))
+    fun searchPrivate(query: String): Flow<List<BookmarkWithTags>> = bookmarks.searchPrivate(sanitizeFts(query))
 
     suspend fun findByNormalizedUrl(url: String) = bookmarks.findByNormalizedUrl(url)
     suspend fun findById(id: Long) = bookmarks.findById(id)

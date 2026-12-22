@@ -43,10 +43,10 @@ fun rememberIosOverscrollFactory(config: IosOverscrollConfig): OverscrollFactory
 
 internal fun returnSpring(config: IosOverscrollConfig): SpringSpec<Float> = when (config.returnSpring) {
     "SOFT" -> spring(dampingRatio = 1f, stiffness = 150f)
-    "BOUNCY" -> spring(dampingRatio = 0.6f, stiffness = 350f)
+    "BOUNCY" -> spring(dampingRatio = 0.5f, stiffness = 380f)
     "GLASS_SPRING" -> spring(
-        dampingRatio = MotionSettings.damping(0.8f).coerceIn(0.55f, 0.85f),
-        stiffness = MotionSettings.stiffness(320f),
+        dampingRatio = MotionSettings.damping(0.62f).coerceIn(0.5f, 0.72f),
+        stiffness = MotionSettings.stiffness(340f),
     )
     else -> spring(dampingRatio = 0.98f, stiffness = 250f)
 }
@@ -88,6 +88,16 @@ internal class IosOverscrollEffect(
         shown.floatValue = rubberBand(rawPx, limit, config.strength)
     }
 
+    private fun limitPx(): Float = viewportPx * config.maxFraction
+
+    /**
+     * A spring settle hands its value to the finger: the pull that would draw [value] becomes rawPx,
+     * so a new drag continues from the visible offset instead of jumping back to the old pull.
+     */
+    private fun adoptShown(value: Float) {
+        rawPx = inverseRubberBand(value, limitPx(), config.strength)
+    }
+
     private fun mainComponent(value: Offset): Float = if (axis == 2) value.x else value.y
     private fun mainOffset(value: Float): Offset = if (axis == 2) Offset(value, 0f) else Offset(0f, value)
 
@@ -98,6 +108,13 @@ internal class IosOverscrollEffect(
     ): Offset {
         if (!config.enabled) return performScroll(delta)
         if (axis == 0) axis = if (abs(delta.x) > abs(delta.y)) 2 else 1
+        // A finger that lands mid-settle takes the spring's visible offset as its starting pull, so the
+        // content follows the touch from where it is drawn instead of snapping to the frozen pull.
+        if (source == NestedScrollSource.UserInput && settleJob?.isActive == true) {
+            settleJob?.cancel()
+            settleJob = null
+            adoptShown(shown.floatValue)
+        }
 
         val requested = mainComponent(delta)
         var preConsumed = 0f
@@ -152,22 +169,32 @@ internal class IosOverscrollEffect(
         settle(leftover * config.flingShare)
     }
 
+    /**
+     * Springs the visible offset back to rest. The animated value is written straight to [shown]: the
+     * old code re-derived it from the frozen pull, so the spring ran but the screen never moved and the
+     * bounce read as dead. rawPx is now only the pull estimate, kept in step for a grab mid-settle.
+     */
     private fun settle(initialVelocity: Float) {
         settleJob?.cancel()
         settleJob = factory.scope.launch {
             try {
                 settleAnim.snapTo(shown.floatValue)
+                val onFrame: (Float) -> Unit = { value ->
+                    shown.floatValue = value
+                    adoptShown(value)
+                }
                 if (config.reduceMotion) {
-                    settleAnim.animateTo(0f, tween(150)) { updateShown() }
+                    settleAnim.animateTo(0f, tween(150), block = { onFrame(value) })
                 } else {
                     settleAnim.animateTo(
                         targetValue = 0f,
                         animationSpec = returnSpring(config),
                         initialVelocity = initialVelocity,
-                    ) { updateShown() }
+                        block = { onFrame(value) },
+                    )
                 }
                 rawPx = 0f
-                updateShown()
+                shown.floatValue = 0f
             } catch (e: CancellationException) {
                 throw e
             } finally {

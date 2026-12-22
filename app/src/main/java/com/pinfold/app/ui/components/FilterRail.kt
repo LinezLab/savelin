@@ -64,6 +64,9 @@ fun FilterRail(
     onShare: () -> Unit = {},
     onRemoveStar: () -> Unit = {},
     onClearReminder: () -> Unit = {},
+    inVault: Boolean = false,
+    onMoveToPrivate: () -> Unit = {},
+    onRemoveFromPrivate: () -> Unit = {},
 ) {
     val slide by animateFloatAsState(if (visible) 0f else 28f, IosMotion.spec(IosMotion.MenuDamping, IosMotion.PressStiffness), label = "filterRailSlide")
     val opacity by animateFloatAsState(if (visible) 1f else 0f, IosMotion.alpha(IosMotion.PressStiffness), label = "filterRailFade")

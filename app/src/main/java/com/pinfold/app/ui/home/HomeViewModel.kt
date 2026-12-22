@@ -28,6 +28,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -99,6 +100,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     val privateItems: StateFlow<List<BookmarkWithTags>> = repository.observePrivate()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Private items narrowed by the active query, so searching the vault filters instead of ignoring it. */
+    val vaultItems: StateFlow<List<BookmarkWithTags>> = query.debounce(150).flatMapLatest { text ->
+        if (text.isNotBlank()) repository.searchPrivate(text) else repository.observePrivate()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Private matches for the active query, so the Home search can include the vault. */
+    val privateMatches: StateFlow<List<BookmarkWithTags>> = query.debounce(150).flatMapLatest { text ->
+        if (text.isNotBlank()) repository.searchPrivate(text) else repository.observePrivate()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun searchEverything(text: String): Flow<List<BookmarkWithTags>> =
+        if (text.isBlank()) repository.observeAll() else repository.searchAll(text)
 
     val currentTab: StateFlow<HomeTab> = tab.asStateFlow()
     val searchQuery: StateFlow<String> = query.asStateFlow()
@@ -269,6 +283,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun togglePrivate(item: Bookmark) = viewModelScope.launch {
         repository.setPrivate(item.id, !item.isPrivate)
+    }
+
+    fun setPrivate(item: Bookmark, value: Boolean) = viewModelScope.launch {
+        repository.setPrivate(item.id, value)
     }
 
     fun delete(item: Bookmark) = viewModelScope.launch {

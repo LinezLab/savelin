@@ -5,56 +5,109 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 
-/** The one green/black pair: dark mode is black with lime ink, light mode the exact inverse. */
-private val SettingsDarkBackground = Color(0xFF01210A)
-private val SettingsLime = Color(0xFFA8FF00)
-private val SettingsLightBackground = Color(0xFFA8FF00)
-private val SettingsInk = Color(0xFF01210A)
+/** The neutral page grey and card white of the profile-style Settings screen. */
+private val SettingsDarkPage = Color(0xFF0B0B0C)
+private val SettingsLightPage = Color(0xFFF2F2F4)
+private val SettingsDarkCard = Color(0xFF1C1C1E)
+private val SettingsLightCard = Color(0xFFFFFFFF)
+private val SettingsDarkInk = Color(0xFFF5F5F7)
+private val SettingsLightInk = Color(0xFF0A0A0B)
+private val SettingsDarkBanner = Color(0xFF2C2C2E)
+private val SettingsLightBanner = Color(0xFF1C1C1E)
+private val SettingsGreen = Color(0xFF34C759)
 
 /**
- * Re-tints just the settings subtree: every [ClearColors] field the glass controls read and the
- * matching Material roles are overridden here, so Settings, Liquid glass & motion, Laptop access
- * and Components turn green/black while the rest of the app keeps the aurora.
+ * The colours of the profile-style Settings screen. [page] is the page behind the grouped cards,
+ * [card] is the white card, [ink] the label colour, [banner] the dark promo card and [green] the
+ * switch on-state. All three values flip together with the app's light/dark choice.
+ */
+data class SettingsColors(
+    val dark: Boolean,
+    val page: Color,
+    val card: Color,
+    val ink: Color,
+    val inkSoft: Color,
+    val hairline: Color,
+    val banner: Color,
+    val bannerInk: Color,
+    val bannerInkSoft: Color,
+    val green: Color,
+)
+
+val LightSettingsColors = SettingsColors(
+    dark = false,
+    page = SettingsLightPage,
+    card = SettingsLightCard,
+    ink = SettingsLightInk,
+    inkSoft = SettingsLightInk.copy(alpha = 0.55f),
+    hairline = SettingsLightInk.copy(alpha = 0.08f),
+    banner = SettingsLightBanner,
+    bannerInk = Color(0xFFFFFFFF),
+    bannerInkSoft = Color(0xFFFFFFFF).copy(alpha = 0.66f),
+    green = SettingsGreen,
+)
+
+val DarkSettingsColors = SettingsColors(
+    dark = true,
+    page = SettingsDarkPage,
+    card = SettingsDarkCard,
+    ink = SettingsDarkInk,
+    inkSoft = SettingsDarkInk.copy(alpha = 0.55f),
+    hairline = SettingsDarkInk.copy(alpha = 0.10f),
+    banner = SettingsDarkBanner,
+    bannerInk = Color(0xFFFFFFFF),
+    bannerInkSoft = Color(0xFFFFFFFF).copy(alpha = 0.62f),
+    green = SettingsGreen,
+)
+
+val LocalSettingsColors = androidx.compose.runtime.staticCompositionLocalOf { LightSettingsColors }
+
+val settingsColors: SettingsColors @Composable get() = LocalSettingsColors.current
+
+/**
+ * Re-tints just the settings subtree into the profile screen's neutral page: the glass palette is
+ * repointed at the page grey, card white and ink black so the shared glass controls (switches,
+ * sliders, pills) adopt the same look as the plain cards, while the rest of the app keeps its aurora.
  */
 @Composable
 fun SettingsPaletteScope(content: @Composable () -> Unit) {
     val outer = clear
     val dark = outer.dark
-    val background = if (dark) SettingsDarkBackground else SettingsLightBackground
-    val ink = if (dark) SettingsLime else SettingsInk
-    val frost = if (dark) Color(0xFF02290D) else Color(0xFFC6FF4D)
-    val line = ink.copy(alpha = 0.18f)
+    val theme = if (dark) DarkSettingsColors else LightSettingsColors
     val colors = outer.copy(
         dark = dark,
         // Two stops of the same colour: wall gradients elsewhere require at least two entries.
-        wall = listOf(background, background),
+        wall = listOf(theme.page, theme.page),
         blooms = emptyList(),
-        hero = ink,
-        heroGlow = ink.copy(alpha = 0.12f),
-        ink = ink,
-        inkSoft = ink.copy(alpha = 0.72f),
-        onGlass = ink,
-        onGlassSoft = ink.copy(alpha = 0.72f),
-        inkFaint = ink.copy(alpha = 0.40f),
-        line = line,
-        glass = ink.copy(alpha = 0.08f),
-        rim = ink.copy(alpha = 0.30f),
-        frost = frost,
-        desk = background,
-        capsule = background,
+        hero = theme.ink,
+        heroGlow = theme.ink.copy(alpha = 0.10f),
+        ink = theme.ink,
+        inkSoft = theme.inkSoft,
+        onGlass = theme.ink,
+        onGlassSoft = theme.inkSoft,
+        inkFaint = theme.ink.copy(alpha = 0.38f),
+        line = theme.hairline,
+        glass = theme.card,
+        rim = theme.hairline,
+        frost = theme.card,
+        desk = theme.page,
+        capsule = theme.card,
     )
     val scheme = MaterialTheme.colorScheme.copy(
-        background = background,
-        onBackground = ink,
-        surface = frost,
-        onSurface = ink,
-        surfaceVariant = ink,
-        secondary = ink,
-        primary = ink,
-        onPrimary = background,
-        outline = line,
+        background = theme.page,
+        onBackground = theme.ink,
+        surface = theme.card,
+        onSurface = theme.ink,
+        surfaceVariant = theme.card,
+        secondary = theme.ink,
+        primary = theme.green,
+        onPrimary = Color.White,
+        outline = theme.hairline,
     )
-    CompositionLocalProvider(LocalClearColors provides colors) {
+    CompositionLocalProvider(
+        LocalClearColors provides colors,
+        LocalSettingsColors provides theme,
+    ) {
         MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, content = content)
     }
 }

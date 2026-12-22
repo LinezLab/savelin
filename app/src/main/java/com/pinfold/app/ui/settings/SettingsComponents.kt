@@ -1,16 +1,16 @@
 package com.pinfold.app.ui.settings
 
-import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,14 +20,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,20 +43,28 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pinfold.app.ui.components.AppIcons
-import com.pinfold.app.ui.components.GlassChoicePopUp
 import com.pinfold.app.ui.components.rememberIosFlingBehavior
 import com.pinfold.app.ui.components.rememberIosOverscrollEffect
 import com.pinfold.app.ui.glass.GlassBackButton
-import com.pinfold.app.ui.glass.GlassSlider
-import com.pinfold.app.ui.glass.GlassToggle
+import com.pinfold.app.ui.glass.GlassSheet
+import com.pinfold.app.ui.glass.SheetChoiceRow
 import com.pinfold.app.ui.glass.pressable
 import com.pinfold.app.ui.glass.theme.Candy
+import com.pinfold.app.ui.glass.theme.ClearType
+import com.pinfold.app.ui.glass.theme.SettingsColors
 import com.pinfold.app.ui.glass.theme.SettingsPaletteScope
 import com.pinfold.app.ui.glass.theme.clear
+import com.pinfold.app.ui.glass.theme.LightSettingsColors
+import com.pinfold.app.ui.glass.theme.settingsColors
 
 internal fun displayOption(raw: String): String =
     raw.replace('_', ' ').replaceFirstChar { it.uppercase() }
 
+/**
+ * The profile-style page every settings screen sits on: a neutral grey page, a top bar with a round
+ * back button and a centred title, then grouped white cards. [trailing] adds the round action on the
+ * right of the bar (search on Settings itself).
+ */
 @Composable
 fun SettingsScaffold(
     title: String,
@@ -62,59 +72,150 @@ fun SettingsScaffold(
     topInsets: WindowInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout),
     flingBehavior: FlingBehavior = rememberIosFlingBehavior(),
     overscrollEffect: OverscrollEffect? = rememberIosOverscrollEffect(),
-    content: @Composable () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val scrollState = rememberScrollState()
     SettingsPaletteScope {
-        Box(Modifier.fillMaxSize().background(clear.wall.first())) {
+        val theme = settingsColors
+        Box(Modifier.fillMaxSize().background(theme.page)) {
             Column(
                 Modifier.fillMaxWidth().windowInsetsPadding(topInsets)
                     .verticalScroll(scrollState, overscrollEffect = overscrollEffect, flingBehavior = flingBehavior)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(bottom = 120.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     GlassBackButton(onBack = onBack)
-                    Spacer(Modifier.size(14.dp))
-                    Text(title, style = MaterialTheme.typography.headlineLarge, color = clear.onGlass)
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        title,
+                        style = ClearType.Title.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+                        color = theme.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                        trailing?.invoke()
+                    }
                 }
-                Spacer(Modifier.heightIn(min = 20.dp))
-                content()
-                Spacer(Modifier.heightIn(min = 160.dp))
+                Spacer(Modifier.height(6.dp))
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
+                }
             }
         }
     }
 }
 
+/** The profile card at the top: an avatar, a name, a subtitle, and a chevron. */
+@Composable
+fun SettingsProfileCard(name: String, subtitle: String, onClick: () -> Unit) {
+    val theme = settingsColors
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(theme.card)
+            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            Modifier.size(46.dp).clip(CircleShape)
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Candy.Lemon, Candy.Bubblegum, Candy.Sky))),
+            contentAlignment = Alignment.Center,
+        ) {
+            AppIcons.Icon(AppIcons.Person, null, tint = Color.White, size = 22.dp)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(name, style = ClearType.BodyStrong, color = theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = ClearType.Caption, color = theme.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        AppIcons.Icon(AppIcons.Chevron, null, tint = theme.inkSoft, size = 18.dp)
+    }
+}
+
+/**
+ * The dark promo band of the reference screen, kept here for parity though Settings does not use it:
+ * a bold line, a soft line, and a pill action on the right.
+ */
+@Composable
+fun SettingsPromoBanner(title: String, body: String, action: String, onClick: () -> Unit) {
+    val theme = settingsColors
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(theme.banner)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        AppIcons.Icon(AppIcons.Selected, null, tint = theme.bannerInk, size = 22.dp)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = ClearType.BodyStrong, color = theme.bannerInk, maxLines = 1)
+            Spacer(Modifier.height(2.dp))
+            Text(body, style = ClearType.Caption, color = theme.bannerInkSoft, maxLines = 3)
+        }
+        Box(
+            Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f))
+                .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        ) {
+            Text(action, style = ClearType.Caption.copy(fontWeight = FontWeight.SemiBold), color = theme.bannerInk, maxLines = 1)
+        }
+    }
+}
+
+/** One white card of grouped rows, with hairlines drawn between them. */
+@Composable
+fun SettingsCard(
+    modifier: Modifier = Modifier,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues =
+        androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+    verticalArrangement: Arrangement.Vertical? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val theme = settingsColors
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(theme.card)
+            .padding(contentPadding),
+        verticalArrangement = verticalArrangement ?: Arrangement.Top,
+        content = content,
+    )
+}
+
+/** A section header with a body below it, for the screens that group several cards. */
 @Composable
 fun SettingsSection(header: String, content: @Composable () -> Unit) {
-    Spacer(Modifier.heightIn(min = 28.dp))
-    Text(
-        header.uppercase(),
-        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.5.sp),
-        color = clear.onGlassSoft,
-        modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
-    )
+    SettingsSectionHeader(header)
     content()
 }
 
-/** A taller plain card with breathing room on all sides, so 200 % text and RTL stay readable. */
+/** A hairline between two rows of the same card. */
 @Composable
-fun SettingsCard(
-    contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
-    verticalArrangement: Arrangement.Vertical? = null,
-    content: @Composable () -> Unit,
-) {
-    val shape = RoundedCornerShape(22.dp)
-    Column(
-        Modifier.fillMaxWidth().padding(vertical = 6.dp)
-            .clip(shape)
-            .background(clear.frost)
-            .border(1.dp, clear.line, shape)
-            .padding(contentPadding),
-        verticalArrangement = verticalArrangement ?: Arrangement.Top,
-    ) { content() }
+fun SettingsDivider() {
+    val theme = settingsColors
+    Box(
+        Modifier.fillMaxWidth().padding(start = 52.dp, end = 14.dp).height(1.dp)
+            .background(theme.hairline),
+    )
 }
 
+/** A plain section header above a card group. */
+@Composable
+fun SettingsSectionHeader(text: String) {
+    Text(
+        text.uppercase(),
+        style = ClearType.Caption.copy(letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium),
+        color = settingsColors.inkSoft,
+        modifier = Modifier.padding(start = 18.dp, top = 6.dp, bottom = -6.dp),
+    )
+}
+
+/**
+ * A row: optional leading icon, a title and optional subtitle, and a trailing slot (chevron, value,
+ * or a switch). Rows are pressable only when [onClick] is given or a [trailing] control is present.
+ */
 @Composable
 fun SettingsRow(
     icon: Int,
@@ -125,26 +226,26 @@ fun SettingsRow(
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit = {},
 ) {
+    val theme = settingsColors
     Row(
-        Modifier.fillMaxWidth().heightIn(min = if (subtitle == null) 64.dp else 80.dp)
+        Modifier.fillMaxWidth().heightIn(min = 54.dp)
             .pressable(onClick = onClick, onLongClick = onLongClick)
-            .padding(vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        AppIcons.Icon(icon, null, tint = clear.onGlassSoft, size = 20.dp)
-        Spacer(Modifier.size(14.dp))
+        AppIcons.Icon(icon, null, tint = theme.ink, size = 20.dp)
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = clear.onGlass, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, style = ClearType.BodyStrong, color = theme.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = clear.onGlassSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = ClearType.Caption, color = theme.inkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        Spacer(Modifier.size(10.dp))
         trailing()
     }
 }
 
-/** A row that opens the shared in-screen glass pop-up with every option and its check mark. */
+/** A row that opens a bottom sheet with every option and a check on the current one. */
 @Composable
 fun SettingsChoiceRow(
     icon: Int,
@@ -157,24 +258,52 @@ fun SettingsChoiceRow(
     var open by remember { mutableStateOf(false) }
     SettingsRow(icon = icon, tileColor = tileColor, title = title, subtitle = displayOption(subtitle), onClick = { open = true })
     if (open) {
-        GlassChoicePopUp(
+        GlassSheet(
             title = title,
-            options = options,
-            selected = subtitle,
-            onSelect = { onSelect(it); open = false },
             onDismiss = { open = false },
-        )
+            dismiss = "Close",
+        ) {
+            options.forEach { option ->
+                SheetChoiceRow(label = displayOption(option), selected = option == subtitle, onClick = { onSelect(option); open = false })
+            }
+        }
     }
 }
 
 @Composable
 fun Chevron() {
-    AppIcons.Icon(AppIcons.Expand, null, tint = clear.onGlassSoft, size = 18.dp)
+    AppIcons.Icon(AppIcons.Chevron, null, tint = settingsColors.inkSoft, size = 18.dp)
+}
+
+/** The green iOS-style switch of the reference screen. */
+@Composable
+fun GlassSwitch(checked: Boolean, onChange: (Boolean) -> Unit, accent: Color = settingsColors.green) {
+    SettingsSwitch(checked = checked, onChange = onChange)
 }
 
 @Composable
-fun GlassSwitch(checked: Boolean, onChange: (Boolean) -> Unit, accent: Color = clear.onGlass) {
-    GlassToggle(checked = checked, onChange = onChange, accent = accent)
+internal fun SettingsSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+    val theme = settingsColors
+    val track = if (checked) theme.green else theme.ink.copy(alpha = 0.16f)
+    Box(
+        Modifier.size(width = 52.dp, height = 31.dp).clip(RoundedCornerShape(50)).background(track)
+            .clickable { onChange(!checked) }
+            .padding(2.dp),
+        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
+        Box(
+            Modifier.size(27.dp).clip(CircleShape).background(Color.White)
+                .border(0.5.dp, Color.Black.copy(alpha = 0.06f), CircleShape),
+        )
+    }
+}
+
+/** A row whose trailing value is plain text (for read-only settings). */
+@Composable
+fun SettingsValueRow(icon: Int, title: String, value: String) {
+    SettingsRow(icon = icon, tileColor = Candy.Sky, title = title, trailing = {
+        Text(value, style = ClearType.Caption, color = settingsColors.inkSoft, maxLines = 1)
+    })
 }
 
 @Composable
@@ -185,12 +314,13 @@ fun ChoiceTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val theme = settingsColors
+    val shape = RoundedCornerShape(16.dp)
     Column(
         modifier.sizeIn(minWidth = 116.dp, minHeight = 134.dp, maxWidth = 116.dp, maxHeight = 134.dp)
             .clip(shape)
-            .background(clear.frost)
-            .border(1.dp, clear.line, shape)
+            .background(theme.card)
+            .border(1.dp, if (selected) theme.ink else theme.hairline, shape)
             .pressable(onClick = onClick)
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -200,13 +330,13 @@ fun ChoiceTile(
         Spacer(Modifier.size(6.dp))
         Text(
             label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal),
-            color = clear.onGlass,
+            style = ClearType.Caption.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal),
+            color = theme.ink,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         if (selected) {
-            AppIcons.Icon(AppIcons.Selected, "Selected", tint = clear.onGlass, size = 16.dp)
+            AppIcons.Icon(AppIcons.Selected, "Selected", tint = theme.ink, size = 16.dp)
         }
     }
 }
@@ -214,27 +344,27 @@ fun ChoiceTile(
 @Composable
 fun ExpandableRow(title: String, icon: Int, expanded: Boolean, onToggle: () -> Unit) {
     SettingsRow(icon = icon, tileColor = Candy.Grape, title = title, onClick = onToggle, trailing = {
-        AppIcons.Icon(AppIcons.Expand, null, tint = clear.onGlassSoft, size = 18.dp)
+        AppIcons.Icon(AppIcons.Expand, null, tint = settingsColors.inkSoft, size = 18.dp)
     })
 }
 
 @Composable
 fun FineSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             "$label: ${(value * 100).toInt() / 100f}",
-            style = MaterialTheme.typography.bodyMedium,
-            color = clear.onGlass,
+            style = ClearType.Caption,
+            color = settingsColors.ink,
         )
-        GlassSlider(
+        com.pinfold.app.ui.glass.GlassSlider(
             value = value.coerceIn(range),
             onChange = onChange,
             range = range,
             modifier = Modifier.fillMaxWidth(),
-            accent = clear.onGlass,
+            accent = settingsColors.ink,
         )
     }
 }

@@ -25,6 +25,14 @@ internal fun rubberBand(x: Float, d: Float, c: Float): Float {
     return magnitude.coerceIn(0f, d) * sign(x)
 }
 
+/** The pull that [rubberBand] would have turned into [shown], so a spring settle can hand the rest back to the finger. */
+internal fun inverseRubberBand(shown: Float, d: Float, c: Float): Float {
+    if (!shown.isFinite() || d <= 0f || c <= 0f || shown == 0f) return 0f
+    val magnitude = abs(shown).coerceAtMost(d * 0.999f)
+    val pull = d / c * (d / (d - magnitude) - 1f)
+    return if (pull.isFinite()) pull * sign(shown) else 0f
+}
+
 internal fun flingBounceTarget(
     remainingVelocity: Float,
     viewportPx: Float,

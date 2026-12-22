@@ -37,6 +37,24 @@ interface BookmarkDao {
     """)
     fun search(query: String): Flow<List<BookmarkWithTags>>
 
+    @Transaction
+    @Query("""
+        SELECT b.* FROM bookmarks_fts
+        JOIN bookmarks b ON b.rowid = bookmarks_fts.rowid
+        WHERE bookmarks_fts MATCH :query AND b.isArchived = 0
+        ORDER BY b.createdAt DESC
+    """)
+    fun searchAll(query: String): Flow<List<BookmarkWithTags>>
+
+    @Transaction
+    @Query("""
+        SELECT b.* FROM bookmarks_fts
+        JOIN bookmarks b ON b.rowid = bookmarks_fts.rowid
+        WHERE bookmarks_fts MATCH :query AND b.isArchived = 0 AND b.isPrivate = 1
+        ORDER BY b.createdAt DESC
+    """)
+    fun searchPrivate(query: String): Flow<List<BookmarkWithTags>>
+
     @Query("SELECT * FROM bookmarks ORDER BY createdAt DESC")
     suspend fun getAll(): List<Bookmark>
 
