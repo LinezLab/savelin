@@ -1,42 +1,26 @@
 package com.pinfold.app.ui.glass
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.floatingLayer
 import com.pinfold.app.ui.glass.theme.ClearType
 import com.pinfold.app.ui.glass.theme.clear
 
@@ -235,10 +219,12 @@ fun GlassPopover(
 }
 
 /**
- * The app's dialog: a live-glass card in the screen's own overlay portal, never a Material grey
- * panel. Its surface, rim, buttons and motion all come from the global system, so changing the glass
- * preset or Motion in Settings changes it at once. Accent is never a fill: buttons are neutral glass
- * with the theme's ink; [destructive] only colours the confirm text.
+ * The app's pop-up: a bottom sheet in the screen's own overlay portal, never a Material grey panel
+ * and never a centred card. Its surface, rim, buttons and motion all come from the global system,
+ * so changing the glass preset or Motion in Settings changes it at once. Adaptive luminance reads
+ * what is behind the sheet and picks the ink to match, so text stays readable over any backdrop.
+ * Accent is never a fill: buttons are neutral glass with the sheet's ink; [destructive] only
+ * colours the confirm text.
  */
 @Composable
 fun SavelinGlassDialog(
@@ -254,75 +240,16 @@ fun SavelinGlassDialog(
     ink: Color? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
-    val c = clear
-    val resolvedInk = ink ?: SavelinGlass.ink
-    val latest by rememberUpdatedState(onConfirm)
-    GlassOverlay(animatesOut = true) {
-        val leaving = LocalOverlayPresence.current?.leaving == true
-        BackHandler(enabled = dismissible && !leaving, onBack = onDismiss)
-        val appear = rememberSpringAppear()
-        val contentReveal = rememberRowReveal(appear, 0)
-        val dismissReveal = rememberRowReveal(appear, 1)
-        val confirmReveal = rememberRowReveal(appear, 2)
-        Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier.fillMaxSize()
-                    .graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) }
-                    .background(Color.Black.copy(alpha = if (c.dark) 0.42f else 0.22f))
-                    .clickable(remember { MutableInteractionSource() }, null) { if (dismissible) onDismiss() },
-            )
-            Column(
-                Modifier
-                    .padding(24.dp)
-                    .widthIn(max = 420.dp)
-                    .fillMaxWidth()
-                    .floatingLayer {
-                        val s = 0.86f + 0.14f * appear.value.coerceIn(0f, 1f)
-                        scaleX = s
-                        scaleY = s
-                        alpha = appear.value.coerceIn(0f, 1f)
-                        transformOrigin = TransformOrigin(0.5f, 0.86f)
-                    }
-                    .then(SavelinGlass.popupModifier(RoundedRectangle(28.dp)))
-                    .clickable(remember { MutableInteractionSource() }, null) {}
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (title != null) {
-                    Text(title, style = ClearType.Headline, color = resolvedInk, modifier = Modifier.revealRow(contentReveal))
-                }
-                Column(
-                    Modifier.revealRow(contentReveal).heightIn(max = 420.dp)
-                        .glassVerticalScroll(rememberScrollState(), allowBounce = false),
-                ) { content() }
-                if (confirm != null || dismiss != null) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                    ) {
-                        if (dismiss != null) {
-                            GlassPillButton(onClick = { (onDismissButton ?: onDismiss)() }, height = 46.dp, modifier = Modifier.revealRow(dismissReveal)) {
-                                Text(dismiss, style = ClearType.BodyStrong, color = resolvedInk, maxLines = 1)
-                            }
-                        }
-                        if (confirm != null) {
-                            GlassPillButton(
-                                onClick = { if (confirmEnabled) latest() },
-                                height = 46.dp,
-                                modifier = Modifier.revealRow(confirmReveal),
-                                tap = if (confirmEnabled) Feel.Tap else null,
-                            ) {
-                                Text(
-                                    confirm,
-                                    style = ClearType.BodyStrong,
-                                    color = if (!confirmEnabled) c.onGlassSoft else if (destructive) com.pinfold.app.ui.glass.theme.Candy.Tomato else resolvedInk,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    GlassSheet(
+        onDismiss = onDismiss,
+        title = title,
+        confirm = confirm,
+        onConfirm = onConfirm,
+        dismiss = dismiss,
+        onDismissButton = onDismissButton,
+        confirmEnabled = confirmEnabled,
+        destructive = destructive,
+        dismissible = dismissible,
+        content = content,
+    )
 }

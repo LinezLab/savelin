@@ -120,7 +120,8 @@ fun ProvideGlassTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composabl
 }
 
 private val LightScheme = lightColorScheme(
-    primary = Candy.Sky,
+    // The app's primary: deep evergreen in light mode.
+    primary = Color(0xFF01210A),
     onPrimary = Color.White,
     secondary = Candy.Mint,
     onSecondary = Color.White,
@@ -139,8 +140,9 @@ private val LightScheme = lightColorScheme(
 )
 
 private val DarkScheme = darkColorScheme(
-    primary = Candy.Sky,
-    onPrimary = Color.White,
+    // The app's primary: luminous signal green in dark mode; its own ink is the deep evergreen.
+    primary = Color(0xFFA8FF00),
+    onPrimary = Color(0xFF01210A),
     secondary = Candy.Mint,
     onSecondary = Color.White,
     tertiary = Candy.Grape,

@@ -28,7 +28,9 @@ import com.pinfold.app.reminders.ReminderScheduler
 import com.pinfold.app.sync.DriveSignInHost
 import com.pinfold.app.sync.GoogleDriveSignIn
 import com.pinfold.app.ui.App
+import com.pinfold.app.ui.glass.GlassSettings
 import com.pinfold.app.ui.glass.ProvideGlassHaptics
+import com.pinfold.app.ui.glass.ProvideScreenInk
 import com.pinfold.app.ui.glass.theme.SavelinTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,12 +106,16 @@ class MainActivity : FragmentActivity(), DriveSignInHost {
                 controller.isAppearanceLightNavigationBars = !dark
             }
             SavelinTheme(dark = dark) {
-                ProvideGlassHaptics {
-                    App(
-                        sharedText = incomingShare.collectAsState().value,
-                        clipboardShare = clipboardShare.collectAsState().value,
-                        openBookmark = openBookmark.collectAsState().value,
-                    )
+                // Adaptive luminance: one window sampler feeds every glass control's ink, so text
+                // and icons read dark or light to suit what is really behind them.
+                ProvideScreenInk(enabled = GlassSettings.adaptive) {
+                    ProvideGlassHaptics {
+                        App(
+                            sharedText = incomingShare.collectAsState().value,
+                            clipboardShare = clipboardShare.collectAsState().value,
+                            openBookmark = openBookmark.collectAsState().value,
+                        )
+                    }
                 }
             }
         }

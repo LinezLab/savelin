@@ -118,7 +118,7 @@ object GlassSettings {
      * Adaptive luminance (Settings ▸ Liquid glass): menus, popovers and toasts read how light what is
      * behind them is, and turn light with dark ink or dark with white ink to suit (see [GlassLuminance]).
      */
-    var adaptive: Boolean by mutableStateOf(false)
+    var adaptive: Boolean by mutableStateOf(true)
         private set
 
     fun updateAdaptive(context: Context, on: Boolean) {
@@ -148,7 +148,14 @@ object GlassSettings {
             update(context, GlassStyle.Crystal)
         }
         haptics = p.getBoolean("haptics", true)
-        adaptive = p.getBoolean("adaptive", false)
+        // Adaptive luminance is on by default (the owner's choice); after this one-time flip
+        // the user's own choice stands
+        if (!p.getBoolean("adaptive_default_v1", false)) {
+            adaptive = true
+            p.edit().putBoolean("adaptive", true).putBoolean("adaptive_default_v1", true).apply()
+        } else {
+            adaptive = p.getBoolean("adaptive", true)
+        }
         wallpaper = runCatching { Wallpaper.valueOf(p.getString("wallpaper", null) ?: "Aurora") }.getOrDefault(Wallpaper.Aurora)
         if (wallpaper == Wallpaper.Custom) loadCustom(context)
         if (wallpaper == Wallpaper.Custom && customWallpaper == null) wallpaper = Wallpaper.Aurora

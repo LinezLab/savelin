@@ -102,10 +102,10 @@ fun HomeScreen(
     immersiveTopPadding: Dp = 0.dp,
 ) {
     val allItems by viewModel.items.collectAsState()
-    val privateItems by viewModel.privateItems.collectAsState()
     val vaultItems by viewModel.vaultItems.collectAsState()
     val settings by viewModel.settings.collectAsState()
-    val items = if (privateOnly) vaultItems else if (settings.privateVault) (allItems + privateItems).distinctBy { it.bookmark.id } else allItems
+    // Private vault items live only inside the vault: the home grid and its search results never show them.
+    val items = if (privateOnly) vaultItems else allItems.filter { !it.bookmark.isPrivate }
     val distinctItems = remember(items) { items.distinctBy { it.bookmark.id } }
     val query by viewModel.searchQuery.collectAsState()
     val searchActive by viewModel.searchActive.collectAsState()

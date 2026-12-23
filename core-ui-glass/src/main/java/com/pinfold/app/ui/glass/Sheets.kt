@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -106,6 +107,10 @@ fun GlassSheet(
 ) {
     val c = clear
     val latestConfirm by rememberUpdatedState(onConfirm)
+    // Adaptive luminance: the sheet reads what is behind it and turns light or dark, and its
+    // title, rows and footer ink follow, so text stays readable over any backdrop.
+    val luminance = rememberGlassLuminance()
+    val ink = adaptiveInk(luminance, c.ink)
     GlassOverlay(animatesOut = true) {
         val presence = LocalOverlayPresence.current
         val leaving = presence?.leaving == true
@@ -169,13 +174,15 @@ fun GlassSheet(
                     blur = 16.dp,
                     lensHeight = 24.dp,
                     lensAmount = 36.dp,
+                    luminance = luminance,
                 ) {
+                    CompositionLocalProvider(LocalGlassInk provides ink) {
                     SheetHandle()
                     if (title != null) {
                         Text(
                             title,
                             style = ClearType.Headline,
-                            color = c.ink,
+                            color = ink,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 6.dp),
@@ -184,7 +191,7 @@ fun GlassSheet(
                             Text(
                                 subtitle,
                                 style = ClearType.Label,
-                                color = c.inkSoft,
+                                color = ink.copy(alpha = 0.62f),
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 4.dp),
@@ -205,9 +212,11 @@ fun GlassSheet(
                             destructive = destructive,
                             dismiss = dismiss,
                             onDismissButton = onDismissButton ?: onDismiss,
+                            ink = ink,
                         )
                     }
                     Spacer(Modifier.height(12.dp))
+                    }
                 }
             }
         }
@@ -231,8 +240,8 @@ fun SheetFooter(
     destructive: Boolean,
     dismiss: String?,
     onDismissButton: () -> Unit,
+    ink: Color = clear.ink,
 ) {
-    val c = clear
     Row(
         Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
@@ -240,7 +249,7 @@ fun SheetFooter(
     ) {
         if (dismiss != null) {
             GlassPillButton(onClick = onDismissButton, height = 46.dp) {
-                Text(dismiss, style = ClearType.BodyStrong, color = c.ink, maxLines = 1)
+                Text(dismiss, style = ClearType.BodyStrong, color = ink, maxLines = 1)
             }
         }
         if (confirm != null) {
@@ -248,7 +257,7 @@ fun SheetFooter(
                 Text(
                     confirm,
                     style = ClearType.BodyStrong,
-                    color = if (!confirmEnabled) c.onGlassSoft else if (destructive) Candy.Tomato else c.ink,
+                    color = if (!confirmEnabled) ink.copy(alpha = 0.5f) else if (destructive) Candy.Tomato else ink,
                     maxLines = 1,
                 )
             }
@@ -267,10 +276,10 @@ fun SheetRow(
     selected: Boolean = false,
 ) {
     val c = clear
+    val base = LocalGlassInk.current.takeIf { it != Color.Unspecified } ?: c.ink
     val tint = when {
         destructive -> Candy.Tomato
-        selected -> c.ink
-        else -> c.ink
+        else -> base
     }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp)
@@ -293,10 +302,10 @@ fun SheetRow(
             modifier = Modifier.weight(1f),
         )
         if (value != null) {
-            Text(value, style = ClearType.Label, color = c.inkSoft, maxLines = 1)
+            Text(value, style = ClearType.Label, color = base.copy(alpha = 0.62f), maxLines = 1)
         }
         if (selected) {
-            androidx.compose.material3.Icon(Icons.Check, "Selected", tint = c.ink, modifier = Modifier.size(20.dp))
+            androidx.compose.material3.Icon(Icons.Check, "Selected", tint = base, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -360,7 +369,7 @@ fun SheetChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
             modifier = Modifier.weight(1f),
         )
         if (selected) {
-            androidx.compose.material3.Icon(Icons.Check, "Selected", tint = c.ink, modifier = Modifier.size(20.dp))
+            androidx.compose.material3.Icon(Icons.Check, "Selected", tint = base, modifier = Modifier.size(20.dp))
         }
     }
 }
