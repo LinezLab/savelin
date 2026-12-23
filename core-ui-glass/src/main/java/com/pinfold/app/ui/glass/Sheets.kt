@@ -313,7 +313,7 @@ fun SheetRow(
 /** A big rounded icon block at the top of a sheet. */
 @Composable
 fun SheetBadge(icon: androidx.compose.ui.graphics.vector.ImageVector, destructive: Boolean = false) {
-    val ink = if (destructive) Candy.Tomato else SavelinGlass.ink
+    val ink = if (destructive) Candy.Tomato else LocalGlassInk.current.takeIf { it != Color.Unspecified } ?: SavelinGlass.ink
     Box(
         Modifier.padding(start = 22.dp, top = 8.dp).size(44.dp).clip(CircleShape).then(SavelinGlass.modifier(CircleShape)),
         contentAlignment = Alignment.Center,
@@ -327,10 +327,11 @@ fun SheetBadge(icon: androidx.compose.ui.graphics.vector.ImageVector, destructiv
 @Composable
 fun SheetNote(text: String, warning: Boolean = false) {
     val c = clear
+    val base = LocalGlassInk.current.takeIf { it != Color.Unspecified } ?: c.ink
     Text(
         text,
         style = ClearType.Caption,
-        color = if (warning) Candy.Tomato else c.inkSoft,
+        color = if (warning) Candy.Tomato else base.copy(alpha = 0.62f),
         modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp),
     )
 }
@@ -338,10 +339,11 @@ fun SheetNote(text: String, warning: Boolean = false) {
 /** A section label inside a sheet body. */
 @Composable
 fun SheetSectionLabel(text: String) {
+    val base = LocalGlassInk.current.takeIf { it != Color.Unspecified } ?: clear.ink
     Text(
         text.uppercase(),
         style = ClearType.Eyebrow,
-        color = clear.inkSoft,
+        color = base.copy(alpha = 0.62f),
         modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 4.dp),
     )
 }
@@ -350,6 +352,7 @@ fun SheetSectionLabel(text: String) {
 @Composable
 fun SheetChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
     val c = clear
+    val base = LocalGlassInk.current.takeIf { it != Color.Unspecified } ?: c.ink
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp)
             .padding(horizontal = 8.dp)
@@ -363,7 +366,7 @@ fun SheetChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
         Text(
             label,
             style = ClearType.BodyStrong,
-            color = c.ink,
+            color = base,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
