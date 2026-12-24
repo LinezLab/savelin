@@ -356,7 +356,7 @@ internal fun formatSliderValue(value: Float): String =
     String.format(java.util.Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
 
 @Composable
-fun FineSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit, enabled: Boolean = true) {
+fun FineSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, enabled: Boolean = true, onChange: (Float) -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
             .alpha(if (enabled) 1f else 0.45f),
