@@ -102,10 +102,10 @@ private fun GlowCard(
     }
     // Stops for the seam glow. The core is a hot, near-white version of the accent so the light
     // reads as a lamp behind the hairline, exactly like the reference cards.
-    val glowStops = remember(accent, theme.dark) {
-        val hot = lerp(accent, Color.White, 0.42f)
+    val glowStops: Array<Pair<Float, Color>> = remember(accent, theme.dark) {
+        val hot = lerpColor(accent, Color.White, 0.42f)
         if (theme.dark) {
-            arrayOf(
+            arrayOf<Pair<Float, Color>>(
                 0.00f to hot.copy(alpha = 1.00f),
                 0.10f to hot.copy(alpha = 0.88f),
                 0.26f to accent.copy(alpha = 0.72f),
@@ -115,7 +115,7 @@ private fun GlowCard(
                 1.00f to Color.Transparent,
             )
         } else {
-            arrayOf(
+            arrayOf<Pair<Float, Color>>(
                 0.00f to hot.copy(alpha = 0.62f),
                 0.14f to accent.copy(alpha = 0.40f),
                 0.38f to accent.copy(alpha = 0.20f),
