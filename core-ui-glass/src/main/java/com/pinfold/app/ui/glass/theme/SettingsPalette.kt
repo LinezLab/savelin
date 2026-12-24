@@ -5,17 +5,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 
-/** The near-black dot-matrix page and glossy neon card of the profile-style Settings screen. */
-private val SettingsDarkPage = Color(0xFF08080C)
-private val SettingsLightPage = Color(0xFFF4F5F9)
-private val SettingsDarkCardTop = Color(0xFF191E36)
-private val SettingsDarkCardBottom = Color(0xFF0E1120)
-private val SettingsLightCardTop = Color(0xFFFFFFFF)
-private val SettingsLightCardBottom = Color(0xFFF7F8FC)
-private val SettingsDarkWellTop = Color(0xFF151A2E)
-private val SettingsDarkWellBottom = Color(0xFF0F1324)
-private val SettingsLightWellTop = Color(0xFFEDF0F8)
-private val SettingsLightWellBottom = Color(0xFFE8ECF6)
+/** The near-black page and deep blue glass card of the profile-style Settings screen. */
+private val SettingsDarkPage = Color(0xFF06070F)
+private val SettingsLightPage = Color(0xFFF2F3F9)
+private val SettingsDarkCardTop = Color(0xFF161C3E)
+private val SettingsDarkCardBottom = Color(0xFF0B0F28)
+private val SettingsLightCardTop = Color(0xFFF8F9FE)
+private val SettingsLightCardBottom = Color(0xFFEEF0FA)
+private val SettingsDarkWellTop = Color(0xFF10163A)
+private val SettingsDarkWellBottom = Color(0xFF171D4A)
+private val SettingsLightWellTop = Color(0xFFE9EBF8)
+private val SettingsLightWellBottom = Color(0xFFF1F3FC)
 private val SettingsDarkInk = Color(0xFFF5F5F7)
 private val SettingsLightInk = Color(0xFF0A0A0B)
 private val SettingsLightBanner = Color(0xFF1C1C1E)

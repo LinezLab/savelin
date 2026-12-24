@@ -49,13 +49,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RadialGradientShader
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,12 +80,13 @@ internal fun displayOption(raw: String): String =
 private val NeonShape = RoundedCornerShape(22.dp)
 
 /**
- * One glossy card: a soft accent halo bleeding past the edge, a 1dp gradient rim, and a body that
- * runs from the lighter top stop to the darker bottom stop. Brushes are remembered so scrolling
- * only re-runs cheap draws.
+ * One card of the reference screen: a deep blue glass body whose glow pools from the seam between
+ * the title and the caption band, brightest at the centre and falling off to the corners, with a
+ * hairline rim that lightens along the top edge. The glow colour is the card's accent, so a violet
+ * card, a cyan card and a green card share one structure and differ only in hue.
  */
 @Composable
-private fun NeonSurface(
+private fun GlowCard(
     accent: Color,
     modifier: Modifier = Modifier,
     shape: Shape = NeonShape,
@@ -94,39 +94,49 @@ private fun NeonSurface(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val theme = settingsColors
-    val halo = remember(accent, theme.glowAlpha) {
-        Brush.radialGradient(
-            0f to accent.copy(alpha = theme.glowAlpha),
-            0.70f to accent.copy(alpha = theme.glowAlpha * 0.35f),
-            1f to Color.Transparent,
-        )
-    }
-    val rim = remember(accent, theme.rimStart, theme.rimMid, theme.rimEnd) {
-        Brush.linearGradient(listOf(theme.rimStart, accent, theme.rimMid, theme.rimEnd))
-    }
     val body = remember(theme.cardTop, theme.cardBottom) {
         Brush.verticalGradient(listOf(theme.cardTop, theme.cardBottom))
     }
+    // Stops for the seam glow, resolved into a shader at draw time so it fits the card exactly.
+    val glowStops = remember(accent, theme.dark) {
+        arrayOf(
+            0.0f to accent.copy(alpha = if (theme.dark) 0.72f else 0.30f),
+            0.35f to accent.copy(alpha = if (theme.dark) 0.42f else 0.18f),
+            0.70f to accent.copy(alpha = if (theme.dark) 0.16f else 0.07f),
+            1.0f to Color.Transparent,
+        )
+    }
+    val rim = remember(accent, theme.dark) {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (theme.dark) 0.20f else 0.85f),
+                accent.copy(alpha = if (theme.dark) 0.30f else 0.20f),
+                Color.White.copy(alpha = if (theme.dark) 0.05f else 0.55f),
+            ),
+        )
+    }
     Column(
         modifier
-            .drawBehind {
-                val inset = 9.dp.toPx()
-                drawRoundRect(
-                    brush = halo,
-                    topLeft = Offset(-inset, -inset),
-                    size = Size(size.width + inset * 2f, size.height + inset * 2f),
-                    cornerRadius = CornerRadius(22.dp.toPx() + inset),
-                )
-            }
-            .border(1.dp, rim, shape)
             .clip(shape)
             .background(body)
+            .drawWithCache {
+                // Built against the measured card so the glow pools on the seam, not the centre.
+                val shader = RadialGradientShader(
+                    center = Offset(size.width / 2f, size.height * 0.62f),
+                    radius = size.maxDimension * 0.55f,
+                    colors = glowStops.map { it.second },
+                    colorStops = glowStops.map { it.first },
+                )
+                val glow = Brush.radialGradient(shader)
+                onDrawBehind { drawRect(glow) }
+            }
+            .border(1.dp, rim, shape)
             .padding(contentPadding),
         content = content,
     )
 }
 
-/** The glowing rounded-square icon tile of the reference cards. */
+/** The rounded-square badge of the reference cards: a soft glass tile with the glyph in white. */
 @Composable
 private fun GlowTile(
     icon: Int,
@@ -139,8 +149,8 @@ private fun GlowTile(
     val tileShape = RoundedCornerShape(size / 3)
     Box(
         Modifier.size(size).clip(tileShape)
-            .background(accent.copy(alpha = if (theme.dark) 0.20f else 0.14f))
-            .border(1.dp, accent.copy(alpha = 0.55f), tileShape),
+            .background(Brush.verticalGradient(listOf(accent.copy(alpha = if (theme.dark) 0.55f else 0.22f), accent.copy(alpha = if (theme.dark) 0.22f else 0.12f))))
+            .border(1.dp, accent.copy(alpha = if (theme.dark) 0.55f else 0.30f), tileShape),
         contentAlignment = Alignment.Center,
     ) {
         AppIcons.Icon(icon, description, tint = if (theme.dark) Color.White else theme.ink, size = glyph)
@@ -231,35 +241,46 @@ fun SettingsScaffold(
 @Composable
 fun SettingsProfileCard(name: String, subtitle: String, onClick: () -> Unit) {
     val theme = settingsColors
-    NeonSurface(
-        accent = Candy.Bubblegum,
+    GlowCard(
+        accent = Candy.Grape,
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 22.dp, bottom = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            GlowTile(AppIcons.Person, Candy.Bubblegum, size = 46.dp, glyph = 22.dp)
-            Column(Modifier.weight(1f)) {
-                Text(name, style = ClearType.BodyStrong, color = theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    "Local vault",
-                    style = ClearType.Caption,
-                    color = theme.inkSoft,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            AppIcons.Icon(AppIcons.Chevron, null, tint = theme.inkSoft, size = 18.dp)
+            Text(
+                name,
+                style = ClearType.Title.copy(fontSize = 26.sp, fontWeight = FontWeight.Bold),
+                color = theme.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            GlowTile(AppIcons.Person, Candy.Grape, size = 46.dp, glyph = 22.dp)
         }
         FadingHairline()
         Box(
             Modifier.fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(theme.wellTop, theme.wellBottom)))
-                .padding(horizontal = 16.dp, vertical = 9.dp),
+                .padding(horizontal = 20.dp, vertical = 13.dp),
         ) {
-            Text(subtitle, style = ClearType.Caption, color = theme.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    subtitle,
+                    style = ClearType.Caption.copy(fontSize = 13.sp),
+                    color = theme.inkSoft,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                AppIcons.Icon(AppIcons.Chevron, null, tint = theme.inkSoft, size = 16.dp)
+            }
         }
     }
 }
@@ -268,26 +289,44 @@ fun SettingsProfileCard(name: String, subtitle: String, onClick: () -> Unit) {
 @Composable
 fun SettingsPromoBanner(title: String, body: String, action: String, onClick: () -> Unit) {
     val theme = settingsColors
-    NeonSurface(accent = Candy.Grape, modifier = Modifier.fillMaxWidth()) {
+    GlowCard(accent = Candy.Grape, modifier = Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 20.dp, bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AppIcons.Icon(AppIcons.Selected, null, tint = theme.bannerInk, size = 22.dp)
-            Column(Modifier.weight(1f)) {
-                Text(title, style = ClearType.BodyStrong, color = theme.bannerInk, maxLines = 1)
-                Spacer(Modifier.height(2.dp))
-                Text(body, style = ClearType.Caption, color = theme.bannerInkSoft, maxLines = 3)
-            }
+            Text(
+                title,
+                style = ClearType.Title.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold),
+                color = theme.ink,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            GlowTile(AppIcons.Selected, Candy.Grape, size = 44.dp, glyph = 22.dp)
+        }
+        FadingHairline()
+        Row(
+            Modifier.fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(theme.wellTop, theme.wellBottom)))
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                body,
+                style = ClearType.Caption.copy(fontSize = 13.sp),
+                color = theme.inkSoft,
+                maxLines = 3,
+                modifier = Modifier.weight(1f),
+            )
             Box(
-                Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f))
-                    .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+                Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f))
+                    .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp),
             ) {
                 Text(
                     action,
                     style = ClearType.Caption.copy(fontWeight = FontWeight.SemiBold),
-                    color = theme.bannerInk,
+                    color = theme.ink,
                     maxLines = 1,
                 )
             }
@@ -303,7 +342,7 @@ fun SettingsCard(
     verticalArrangement: Arrangement.Vertical? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    NeonSurface(accent = settingsColors.rimMid, modifier = modifier, contentPadding = contentPadding) {
+    GlowCard(accent = settingsColors.rimMid, modifier = modifier, contentPadding = contentPadding) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = verticalArrangement ?: Arrangement.Top) { content() }
     }
 }
@@ -342,30 +381,42 @@ fun SettingsCategory(
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val theme = settingsColors
-    NeonSurface(accent = accent, modifier = Modifier.fillMaxWidth()) {
+    GlowCard(accent = accent, modifier = Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().clickable { expanded = !expanded }
+                .padding(start = 20.dp, end = 16.dp, top = 20.dp, bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = ClearType.BodyStrong, color = theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (subtitle != null) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        subtitle,
-                        style = ClearType.Caption,
-                        color = theme.inkSoft,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            Text(
+                title,
+                style = ClearType.Title.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold),
+                color = theme.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
             AppIcons.Icon(
                 AppIcons.Expand,
                 if (expanded) "Collapse $title" else "Expand $title",
                 modifier = Modifier.rotate(if (expanded) 180f else 0f),
                 tint = theme.inkSoft,
-                size = 18.dp,
+                size = 20.dp,
+            )
+        }
+        FadingHairline()
+        Box(
+            Modifier.fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(theme.wellTop, theme.wellBottom)))
+                .clickable { expanded = !expanded }
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+        ) {
+            Text(
+                subtitle.orEmpty(),
+                style = ClearType.Caption.copy(fontSize = 13.sp),
+                color = theme.inkSoft,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         AnimatedVisibility(
@@ -375,11 +426,7 @@ fun SettingsCategory(
             exit = shrinkVertically(tween(180, easing = FastOutSlowInEasing), Alignment.Top) +
                 fadeOut(tween(120, easing = FastOutSlowInEasing)),
         ) {
-            Column(
-                Modifier.fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(theme.wellTop, theme.wellBottom)))
-                    .padding(vertical = 4.dp),
-            ) { content() }
+            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) { content() }
         }
     }
 }
