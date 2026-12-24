@@ -3,6 +3,7 @@ package com.pinfold.app.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -106,40 +107,42 @@ private fun ComponentDetail(component: GlassComponent, viewModel: HomeViewModel,
             color = clear.onGlassSoft,
         )
         ComponentSample(component)
-        Box(Modifier.alpha(if (editable) 1f else 0.4f)) {
-            FineSlider("Intensity", style.intensity, 0f..3f) { update(context, component, style) { s -> s.copy(intensity = it.coerceIn(0f, 3f)) } }
-            FineSlider("Blur", style.blur, 0f..4f) { update(context, component, style) { s -> s.copy(blur = it.coerceIn(0f, 4f)) } }
-            FineSlider("Refraction height", style.refractionHeight, 0f..3f) { update(context, component, style) { s -> s.copy(refractionHeight = it.coerceIn(0f, 3f)) } }
-            FineSlider("Refraction amount", style.refractionAmount, 0f..3f) { update(context, component, style) { s -> s.copy(refractionAmount = it.coerceIn(0f, 3f)) } }
-            FineSlider("Edge thickness", style.edgeThickness, 0f..3f) { update(context, component, style) { s -> s.copy(edgeThickness = it.coerceIn(0f, 3f)) } }
-            FineSlider("Tint opacity", style.tintOpacity, 0f..1f) { update(context, component, style) { s -> s.copy(tintOpacity = it.coerceIn(0f, 1f)) } }
-            FineSlider("Saturation", style.saturation, 0f..3f) { update(context, component, style) { s -> s.copy(saturation = it.coerceIn(0f, 3f)) } }
-            FineSlider("Rim light", style.rimLight, 0f..2f) { update(context, component, style) { s -> s.copy(rimLight = it.coerceIn(0f, 2f)) } }
-            FineSlider("Specular", style.specular, 0f..2f) { update(context, component, style) { s -> s.copy(specular = it.coerceIn(0f, 2f)) } }
-            FineSlider("Noise", style.noise, 0f..1f) { update(context, component, style) { s -> s.copy(noise = it.coerceIn(0f, 1f)) } }
-            FineSlider("Shadow", style.shadow, 0f..2f) { update(context, component, style) { s -> s.copy(shadow = it.coerceIn(0f, 2f)) } }
-            FineSlider("Corner radius", style.cornerRadius, 0f..3f) { update(context, component, style) { s -> s.copy(cornerRadius = it.coerceIn(0f, 3f)) } }
-            FineSlider("Opacity", style.opacity, 0f..1f) { update(context, component, style) { s -> s.copy(opacity = it.coerceIn(0f, 1f)) } }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            FineSlider("Intensity", style.intensity, 0f..3f, enabled = editable) { update(context, component, style) { s -> s.copy(intensity = it.coerceIn(0f, 3f)) } }
+            FineSlider("Blur", style.blur, 0f..4f, enabled = editable) { update(context, component, style) { s -> s.copy(blur = it.coerceIn(0f, 4f)) } }
+            FineSlider("Refraction height", style.refractionHeight, 0f..3f, enabled = editable) { update(context, component, style) { s -> s.copy(refractionHeight = it.coerceIn(0f, 3f)) } }
+            FineSlider("Refraction amount", style.refractionAmount, 0f..3f, enabled = editable) { update(context, component, style) { s -> s.copy(refractionAmount = it.coerceIn(0f, 3f)) } }
+            FineSlider("Edge thickness", style.edgeThickness, 0f..3f, enabled = editable) { update(context, component, style) { s -> s.copy(edgeThickness = it.coerceIn(0f, 3f)) } }
+            FineSlider("Tint opacity", style.tintOpacity, 0f..1f, enabled = editable) { update(context, component, style) { s -> s.copy(tintOpacity = it.coerceIn(0f, 1f)) } }
+            FineSlider("Saturation", style.saturation, 0f..3f, enabled = editable) { update(context, component, style) { s -> s.copy(saturation = it.coerceIn(0f, 3f)) } }
+            FineSlider("Rim light", style.rimLight, 0f..2f, enabled = editable) { update(context, component, style) { s -> s.copy(rimLight = it.coerceIn(0f, 2f)) } }
+            FineSlider("Specular", style.specular, 0f..2f, enabled = editable) { update(context, component, style) { s -> s.copy(specular = it.coerceIn(0f, 2f)) } }
+            FineSlider("Noise", style.noise, 0f..1f, enabled = editable) { update(context, component, style) { s -> s.copy(noise = it.coerceIn(0f, 1f)) } }
+            FineSlider("Shadow", style.shadow, 0f..2f, enabled = editable) { update(context, component, style) { s -> s.copy(shadow = it.coerceIn(0f, 2f)) } }
+            FineSlider("Corner radius", style.cornerRadius, 0f..3f, enabled = editable) { update(context, component, style) { s -> s.copy(cornerRadius = it.coerceIn(0f, 3f)) } }
+            FineSlider("Opacity", style.opacity, 0f..1f, enabled = editable) { update(context, component, style) { s -> s.copy(opacity = it.coerceIn(0f, 1f)) } }
             GlassDropdown(
+                enabled = editable,
                 label = "Tint",
                 options = TintChoice.entries.map { it.name },
                 selected = style.tint.name,
                 onSelect = { name -> runCatching { TintChoice.valueOf(name) }.getOrNull()?.let { choice -> update(context, component, style) { s -> s.copy(tint = choice) } } },
             )
             GlassDropdown(
+                enabled = editable,
                 label = "Motion style",
                 options = MotionStyle.Presets.map { it.label }.let { if (it.contains(style.motionStyle)) it else it + style.motionStyle },
                 selected = style.motionStyle,
                 onSelect = { name -> update(context, component, style) { s -> s.copy(motionStyle = name) } },
             )
             if (component == GlassComponent.CHIPS) {
-                GlassDropdown(label = "Chip effect", options = listOf("LIGHT", "FULL"), selected = settings.chipEffect, onSelect = {
+                GlassDropdown(enabled = editable, label = "Chip effect", options = listOf("LIGHT", "FULL"), selected = settings.chipEffect, onSelect = {
                     viewModel.setSetting("chipEffect", it)
                     update(context, component, style) { s -> s.copy(chipEffect = it) }
                 },)
             }
             if (component == GlassComponent.SCROLL) {
-                ScrollControls(context, component, style, settings)
+                ScrollControls(context, component, style, settings, editable)
             }
         }
         val others = GlassComponent.entries.filter { it != component }.map { it.label }
@@ -156,34 +159,37 @@ private fun ScrollControls(
     component: GlassComponent,
     style: ComponentGlassStyle,
     settings: AppSettings,
+    enabled: Boolean,
 ) {
     GlassDropdown(
+        enabled = enabled,
         label = "Bounce style",
         options = listOf("IOS", "SYSTEM", "OFF"),
         selected = style.bounceStyle,
         onSelect = { name -> update(context, component, style) { s -> s.copy(bounceStyle = name) } },
     )
-    FineSlider("Strength", style.bounceStrength, 0.35f..0.75f) { update(context, component, style) { s -> s.copy(bounceStrength = it.coerceIn(0.35f, 0.75f)) } }
-    FineSlider("Maximum stretch", style.bounceMaxFraction, 0.10f..0.35f) { update(context, component, style) { s -> s.copy(bounceMaxFraction = it.coerceIn(0.10f, 0.35f)) } }
-    FineSlider("Fling carry-over", style.bounceFlingShare, 0.10f..0.40f) { update(context, component, style) { s -> s.copy(bounceFlingShare = it.coerceIn(0.10f, 0.40f)) } }
-    FineSlider("Fling bounce cap", style.bounceFlingCapFraction, 0.04f..0.20f) { update(context, component, style) { s -> s.copy(bounceFlingCapFraction = it.coerceIn(0.04f, 0.20f)) } }
+    FineSlider("Strength", style.bounceStrength, 0.35f..0.75f, enabled = enabled) { update(context, component, style) { s -> s.copy(bounceStrength = it.coerceIn(0.35f, 0.75f)) } }
+    FineSlider("Maximum stretch", style.bounceMaxFraction, 0.10f..0.35f, enabled = enabled) { update(context, component, style) { s -> s.copy(bounceMaxFraction = it.coerceIn(0.10f, 0.35f)) } }
+    FineSlider("Fling carry-over", style.bounceFlingShare, 0.10f..0.40f, enabled = enabled) { update(context, component, style) { s -> s.copy(bounceFlingShare = it.coerceIn(0.10f, 0.40f)) } }
+    FineSlider("Fling bounce cap", style.bounceFlingCapFraction, 0.04f..0.20f, enabled = enabled) { update(context, component, style) { s -> s.copy(bounceFlingCapFraction = it.coerceIn(0.04f, 0.20f)) } }
     GlassDropdown(
+        enabled = enabled,
         label = "Return spring",
         options = listOf("IOS", "SOFT", "BOUNCY", "GLASS_SPRING"),
         selected = style.bounceReturnSpring,
         onSelect = { name -> update(context, component, style) { s -> s.copy(bounceReturnSpring = name) } },
     )
     SettingsRow(AppIcons.Motion, Candy.Sky, "Bounce on fling", trailing = {
-        GlassSwitch(style.bounceOnFling, onChange = { v -> update(context, component, style) { s -> s.copy(bounceOnFling = v) } })
+        GlassSwitch(style.bounceOnFling, onChange = { v -> update(context, component, style) { s -> s.copy(bounceOnFling = v) } }, enabled = enabled)
     })
     SettingsRow(AppIcons.Filter, Candy.Mint, "Bounce short content", trailing = {
-        GlassSwitch(style.bounceShortContent, onChange = { v -> update(context, component, style) { s -> s.copy(bounceShortContent = v) } })
+        GlassSwitch(style.bounceShortContent, onChange = { v -> update(context, component, style) { s -> s.copy(bounceShortContent = v) } }, enabled = enabled)
     })
     SettingsRow(AppIcons.Appearance, Candy.Lemon, "Bounce horizontal rows", trailing = {
-        GlassSwitch(style.bounceHorizontal, onChange = { v -> update(context, component, style) { s -> s.copy(bounceHorizontal = v) } })
+        GlassSwitch(style.bounceHorizontal, onChange = { v -> update(context, component, style) { s -> s.copy(bounceHorizontal = v) } }, enabled = enabled)
     })
     SettingsRow(AppIcons.Haptics, Candy.Grape, "iOS-like momentum", trailing = {
-        GlassSwitch(style.iosMomentum, onChange = { v -> update(context, component, style) { s -> s.copy(iosMomentum = v) } })
+        GlassSwitch(style.iosMomentum, onChange = { v -> update(context, component, style) { s -> s.copy(iosMomentum = v) } }, enabled = enabled)
     })
     val engine = when {
         style.bounceStyle == "OFF" -> "Off — no edge effect"

@@ -173,6 +173,7 @@ fun GlassSlider(
     modifier: Modifier = Modifier,
     range: ClosedFloatingPointRange<Float> = 0f..1f,
     accent: Color = Candy.Sky,
+    enabled: Boolean = true,
 ) {
     val c = clear
     val track = c.onGlass.copy(alpha = if (c.dark) 0.24f else 0.20f)
@@ -207,14 +208,16 @@ fun GlassSlider(
         Box(Modifier.layerBackdrop(trackLayer)) {
             Box(
                 Modifier.clip(Capsule).background(track)
-                    .pointerInput(width, isLtr, range.start, range.endInclusive) {
-                        detectTapGestures { p ->
-                            val delta = (range.endInclusive - range.start) * (p.x / width.toFloat())
-                            val target = (if (isLtr) range.start + delta else range.endInclusive - delta).coerceIn(range)
-                            drag.animateToValue(target)
-                            change(target)
-                        }
-                    }
+                    .then(
+                        if (enabled) Modifier.pointerInput(width, isLtr, range.start, range.endInclusive) {
+                            detectTapGestures { p ->
+                                val delta = (range.endInclusive - range.start) * (p.x / width.toFloat())
+                                val target = (if (isLtr) range.start + delta else range.endInclusive - delta).coerceIn(range)
+                                drag.animateToValue(target)
+                                change(target)
+                            }
+                        } else Modifier,
+                    )
                     .height(6.dp).fillMaxWidth(),
             )
             Box(
@@ -232,7 +235,7 @@ fun GlassSlider(
                 .graphicsLayer {
                     translationX = (-size.width / 2f + width * drag.progress).fastCoerceIn(-size.width / 4f, width - size.width * 3f / 4f) * if (isLtr) 1f else -1f
                 }
-                .then(drag.modifier)
+                .then(if (enabled) drag.modifier else Modifier)
                 .liquidStretch(stretch)
                 .thumb(drag, trackLayer, 10f, 14f, 1f)
                 .size(40.dp, 24.dp),

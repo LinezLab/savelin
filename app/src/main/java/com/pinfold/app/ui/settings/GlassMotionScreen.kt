@@ -1,21 +1,27 @@
 package com.pinfold.app.ui.settings
 
+import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -24,196 +30,431 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.pinfold.app.ui.components.AppIcons
-import com.pinfold.app.ui.components.iosHorizontalScroll
 import com.pinfold.app.ui.components.GlassDropdown
+import com.pinfold.app.ui.components.iosHorizontalScroll
+import com.pinfold.app.ui.glass.GlassPillButton
 import com.pinfold.app.ui.glass.GlassSettings
-import com.pinfold.app.ui.glass.InteractionSettings
+import com.pinfold.app.ui.glass.GlassSheet
 import com.pinfold.app.ui.glass.GlassStyle
+import com.pinfold.app.ui.glass.InteractionSettings
 import com.pinfold.app.ui.glass.MotionSettings
 import com.pinfold.app.ui.glass.MotionStyle
 import com.pinfold.app.ui.glass.glass
 import com.pinfold.app.ui.glass.theme.Candy
 import com.pinfold.app.ui.glass.theme.clear
 import com.pinfold.app.ui.home.HomeViewModel
+import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
+
+/** The luminance the preview reports: the bright pattern behind the panel. */
+private const val PreviewLuminance = 0.62f
 
 @Composable
 fun GlassMotionScreen(viewModel: HomeViewModel) {
     val context = LocalContext.current
     val settings by viewModel.settings.collectAsState()
+
+    // Glass and adaptive luminance are a draft: they change the preview only until Apply.
+    val appliedGlass = GlassSettings.style
+    val appliedAdaptive = settings.adaptiveLuminance
+    var draftGlass by remember { mutableStateOf(appliedGlass) }
+    var draftAdaptive by remember { mutableStateOf(appliedAdaptive) }
     var glassFine by remember { mutableStateOf(false) }
     var motionFine by remember { mutableStateOf(false) }
-    val style = GlassSettings.style
+    var leavePrompt by remember { mutableStateOf(false) }
+    var resetPrompt by remember { mutableStateOf(false) }
+    var appliedPulse by remember { mutableIntStateOf(0) }
+    var showApplied by remember { mutableStateOf(false) }
+
+    val dirty = draftGlass != appliedGlass || draftAdaptive != appliedAdaptive
+
+    val applyDraft: () -> Unit = {
+        if (draftGlass != appliedGlass) GlassSettings.update(context, draftGlass)
+        if (draftAdaptive != appliedAdaptive) viewModel.setSetting("adaptiveLuminance", draftAdaptive)
+        appliedPulse++
+    }
+
+    val resetAll: () -> Unit = {
+        draftGlass = GlassStyle.Default
+        draftAdaptive = true
+        GlassSettings.update(context, GlassStyle.Default)
+        MotionSettings.update(context, MotionStyle.Default)
+        viewModel.setSetting("adaptiveLuminance", true)
+        viewModel.setSetting("touchHoldEffect", true)
+        InteractionSettings.setEnabled(context, true)
+        InteractionSettings.setPreset(context, InteractionSettings.Preset.SNAPPY)
+        appliedPulse++
+    }
+
+    LaunchedEffect(appliedPulse) {
+        if (appliedPulse > 0) {
+            showApplied = true
+            delay(1600)
+            showApplied = false
+        }
+    }
+
+    val requestLeave: () -> Unit = {
+        if (dirty) leavePrompt = true else viewModel.closeSettingsPage()
+    }
+    BackHandler(enabled = dirty) { leavePrompt = true }
+
     val motion = MotionSettings.style
-    val materialName = GlassStyle.Named.firstOrNull { it.second == style }?.first ?: "Custom"
-    val motionName = motion.label
+    val materialName = GlassStyle.Named.firstOrNull { it.second == draftGlass }?.first ?: "Custom"
     val materialOptions = GlassStyle.Named.map { it.first }.let { if (it.contains(materialName)) it else it + materialName }
+    val motionName = motion.label
     val motionOptions = MotionStyle.Presets.map { it.label }.let { if (it.contains(motionName)) it else it + motionName }
 
-    SettingsScaffold("Liquid glass & motion", onBack = viewModel::closeSettingsPage) {
+    SettingsScaffold("Liquid glass & motion", onBack = requestLeave) {
         SettingsSection("GLASS MATERIAL") {
-            SettingsCard {
-                GlassDropdown(
-                    label = "Material",
-                    options = materialOptions,
-                    selected = materialName,
-                    onSelect = { name -> GlassStyle.Named.firstOrNull { it.first == name }?.second?.let { GlassSettings.update(context, it) } },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(Modifier.fillMaxWidth().iosHorizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GlassStyle.Named.forEach { (name, preset) ->
-                        ChoiceTile(
-                            label = name,
-                            selected = style == preset,
-                            onClick = { GlassSettings.update(context, preset) },
-                            preview = { GlassPresetPreview(preset) },
-                        )
+            SettingsCard(contentPadding = PaddingValues(vertical = 8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GlassLivePreview(
+                        glass = draftGlass,
+                        adaptive = draftAdaptive,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    GlassDropdown(
+                        label = "Material",
+                        options = materialOptions,
+                        selected = materialName,
+                        onSelect = { name ->
+                            GlassStyle.Named.firstOrNull { it.first == name }?.second?.let { draftGlass = it }
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    )
+                    ExpandableRow(
+                        title = "Fine tune glass",
+                        icon = AppIcons.Filter,
+                        expanded = glassFine,
+                        onToggle = { glassFine = !glassFine },
+                    )
+                    if (glassFine) {
+                        FineSlider("Intensity", draftGlass.tint, 0f..3f) { draftGlass = draftGlass.copy(tint = it) }
+                        FineSlider("Blur", draftGlass.blur, 0f..4f) { draftGlass = draftGlass.copy(blur = it) }
+                        FineSlider("Refraction", draftGlass.refractionAmount, 0f..3f) {
+                            draftGlass = draftGlass.copy(refractionHeight = it, refractionAmount = it)
+                        }
+                        FineSlider("Saturation", draftGlass.saturation, 0f..3f) { draftGlass = draftGlass.copy(saturation = it) }
+                        FineSlider("Rim light", draftGlass.highlight, 0f..2f) { draftGlass = draftGlass.copy(highlight = it) }
+                    }
+                    SettingsRow(
+                        icon = AppIcons.Appearance,
+                        tileColor = Candy.Lemon,
+                        title = "Adaptive luminance",
+                        subtitle = "Glass adapts to what is behind it",
+                        trailing = {
+                            GlassSwitch(checked = draftAdaptive, onChange = { draftAdaptive = it })
+                        },
+                    )
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        GlassPillButton(
+                            onClick = { if (dirty) applyDraft() },
+                            enabled = dirty,
+                            modifier = Modifier.fillMaxWidth(),
+                            height = 46.dp,
+                        ) {
+                            if (showApplied) AppIcons.Icon(AppIcons.Selected, null, tint = clear.onGlass, size = 16.dp)
+                            Text(
+                                if (showApplied) "Applied" else "Apply",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = clear.onGlass,
+                            )
+                        }
                     }
                 }
-                ExpandableRow(title = "Fine tune glass", icon = AppIcons.Filter, expanded = glassFine, onToggle = { glassFine = !glassFine })
-                if (glassFine) {
-                    FineSlider("Intensity", style.tint, 0f..3f) { GlassSettings.update(context, style.copy(tint = it)) }
-                    FineSlider("Blur", style.blur, 0f..4f) { GlassSettings.update(context, style.copy(blur = it)) }
-                    FineSlider("Refraction", style.refractionAmount, 0f..3f) { GlassSettings.update(context, style.copy(refractionHeight = it, refractionAmount = it)) }
-                    FineSlider("Saturation", style.saturation, 0f..3f) { GlassSettings.update(context, style.copy(saturation = it)) }
-                    FineSlider("Rim light", style.highlight, 0f..2f) { GlassSettings.update(context, style.copy(highlight = it)) }
-                }
-                SettingsRow(icon = AppIcons.Appearance, tileColor = Candy.Lemon, title = "Adaptive luminance",
-                    subtitle = "Glass adapts to what is behind it", trailing = {
-                        GlassSwitch(checked = settings.adaptiveLuminance, onChange = { viewModel.setSetting("adaptiveLuminance", it) })
-                    })
             }
         }
 
         SettingsSection("BUTTON MOTION") {
-            SettingsCard {
-                GlassDropdown(
-                    label = "Button motion",
-                    options = motionOptions,
-                    selected = motionName,
-                    onSelect = { name -> MotionStyle.Presets.firstOrNull { it.label == name }?.let { MotionSettings.update(context, it) } },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(Modifier.fillMaxWidth().iosHorizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MotionStyle.Presets.forEach { preset ->
-                        ChoiceTile(
-                            label = preset.label,
-                            selected = motion == preset,
-                            onClick = { MotionSettings.update(context, preset) },
-                            preview = { SpringCurvePreview(preset) },
-                        )
+            SettingsCard(contentPadding = PaddingValues(vertical = 8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GlassDropdown(
+                        label = "Button motion",
+                        options = motionOptions,
+                        selected = motionName,
+                        onSelect = { name ->
+                            MotionStyle.Presets.firstOrNull { it.label == name }?.let { MotionSettings.update(context, it) }
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    )
+                    MotionCarousel(
+                        selected = motion,
+                        onSelect = { MotionSettings.update(context, it) },
+                    )
+                    ExpandableRow(
+                        title = "Fine tune glass spring",
+                        icon = AppIcons.Motion,
+                        expanded = motionFine,
+                        onToggle = { motionFine = !motionFine },
+                    )
+                    if (motionFine) {
+                        FineSlider("Bounce", motion.bounce, 0f..1f) { MotionSettings.update(context, motion.copy(bounce = it)) }
+                        FineSlider("Speed", motion.speed, 0.4f..2.5f) { MotionSettings.update(context, motion.copy(speed = it)) }
+                        FineSlider("Press", motion.press, 0f..2f) { MotionSettings.update(context, motion.copy(press = it)) }
+                        FineSlider("Wobble", motion.wobble, 0f..3f) { MotionSettings.update(context, motion.copy(wobble = it)) }
+                        FineSlider("Stretch", motion.stretch, 0f..2f) { MotionSettings.update(context, motion.copy(stretch = it)) }
+                        FineSlider("Bloom", motion.bloom, 0f..2f) { MotionSettings.update(context, motion.copy(bloom = it)) }
                     }
+                    SettingsRow(
+                        icon = AppIcons.Haptics,
+                        tileColor = Candy.Mint,
+                        title = "Touch and hold effects",
+                        trailing = {
+                            GlassSwitch(checked = settings.touchHoldEffect, onChange = { viewModel.setSetting("touchHoldEffect", it) })
+                        },
+                    )
                 }
-                ExpandableRow(title = "Fine tune glass spring", icon = AppIcons.Motion, expanded = motionFine, onToggle = { motionFine = !motionFine })
-                if (motionFine) {
-                    FineSlider("Bounce", motion.bounce, 0f..1f) { MotionSettings.update(context, motion.copy(bounce = it)) }
-                    FineSlider("Speed", motion.speed, 0.4f..2.5f) { MotionSettings.update(context, motion.copy(speed = it)) }
-                    FineSlider("Press", motion.press, 0f..2f) { MotionSettings.update(context, motion.copy(press = it)) }
-                    FineSlider("Wobble", motion.wobble, 0f..3f) { MotionSettings.update(context, motion.copy(wobble = it)) }
-                    FineSlider("Stretch", motion.stretch, 0f..2f) { MotionSettings.update(context, motion.copy(stretch = it)) }
-                    FineSlider("Bloom", motion.bloom, 0f..2f) { MotionSettings.update(context, motion.copy(bloom = it)) }
-                }
-                SettingsRow(icon = AppIcons.Haptics, tileColor = Candy.Mint, title = "Touch and hold effects", trailing = {
-                    GlassSwitch(checked = settings.touchHoldEffect, onChange = { viewModel.setSetting("touchHoldEffect", it) })
-                })
             }
         }
 
         SettingsSection("ACTION DELAY") {
-            SettingsCard {
-                SettingsRow(
-                    icon = AppIcons.Haptics,
-                    tileColor = Candy.Mint,
-                    title = "Show effect before action",
-                    subtitle = "Wait a beat so the press is visible",
-                    trailing = {
-                        GlassSwitch(checked = InteractionSettings.enabled, onChange = { InteractionSettings.setEnabled(context, it) })
-                    },
-                )
-                if (InteractionSettings.enabled) {
+            SettingsCard(contentPadding = PaddingValues(vertical = 8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SettingsRow(
+                        icon = AppIcons.Haptics,
+                        tileColor = Candy.Mint,
+                        title = "Show effect before action",
+                        subtitle = "Wait a beat so the press is visible",
+                        trailing = {
+                            GlassSwitch(
+                                checked = InteractionSettings.enabled,
+                                onChange = { InteractionSettings.setEnabled(context, it) },
+                            )
+                        },
+                    )
                     GlassDropdown(
                         label = "Delay preset",
                         options = InteractionSettings.Preset.entries.map { it.label },
                         selected = InteractionSettings.preset.label,
                         onSelect = { name ->
-                            InteractionSettings.Preset.entries.firstOrNull { it.label == name }?.let { InteractionSettings.setPreset(context, it) }
+                            InteractionSettings.Preset.entries.firstOrNull { it.label == name }?.let {
+                                InteractionSettings.setPreset(context, it)
+                            }
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        enabled = InteractionSettings.enabled,
                     )
-                    Text(
-                        "${InteractionSettings.preset.micros} µs before the action runs",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = clear.onGlassSoft,
-                    )
+                    if (InteractionSettings.enabled) {
+                        Text(
+                            "${InteractionSettings.delayMillis} ms before the action runs",
+                            modifier = Modifier.padding(start = 50.dp, end = 16.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = clear.onGlassSoft,
+                        )
+                    }
                 }
             }
         }
 
         SettingsCard {
-            SettingsRow(icon = AppIcons.Undo, tileColor = Candy.Tomato, title = "Reset to defaults", onClick = {
-                GlassSettings.update(context, GlassStyle.Default)
-                MotionSettings.update(context, MotionStyle.Normal)
-            })
+            SettingsRow(
+                icon = AppIcons.Undo,
+                tileColor = Candy.Tomato,
+                title = "Reset to defaults",
+                onClick = { resetPrompt = true },
+            )
+        }
+    }
+
+    if (leavePrompt) {
+        GlassSheet(
+            onDismiss = { leavePrompt = false },
+            title = "Apply your changes?",
+            subtitle = "Your glass changes are only in the preview.",
+            confirm = "Apply",
+            onConfirm = {
+                leavePrompt = false
+                applyDraft()
+                viewModel.closeSettingsPage()
+            },
+            dismiss = "Discard",
+            onDismissButton = {
+                leavePrompt = false
+                viewModel.closeSettingsPage()
+            },
+        ) {
+            Text(
+                "Apply saves the glass material and adaptive luminance, then closes this screen. Discard leaves your applied settings untouched.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = clear.onGlassSoft,
+            )
+        }
+    }
+
+    if (resetPrompt) {
+        GlassSheet(
+            onDismiss = { resetPrompt = false },
+            title = "Reset to defaults?",
+            subtitle = "Glass, motion and action delay return to their defaults.",
+            confirm = "Reset",
+            onConfirm = {
+                resetPrompt = false
+                resetAll()
+            },
+            dismiss = "Cancel",
+            onDismissButton = { resetPrompt = false },
+        ) {
+            Text(
+                "This applies and saves the Liquid material, iOS button motion, adaptive luminance, touch and hold effects, and the Snappy action delay.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = clear.onGlassSoft,
+            )
         }
     }
 }
 
-/** A real, small glass surface over a colourful backdrop — the preset is applied, not described. */
+/** The whole glass recipe over a busy, colourful pattern: the same renderer the app uses. */
 @Composable
-private fun GlassPresetPreview(preset: GlassStyle) {
-    val icon = when (preset) {
-        GlassStyle.Default -> AppIcons.Liquid
-        GlassStyle.Frosted -> AppIcons.Frosted
-        GlassStyle.Crystal -> AppIcons.Crystal
-        GlassStyle.Water -> AppIcons.Water
-        GlassStyle.Solid -> AppIcons.Solid
-        else -> AppIcons.Appearance
-    }
+private fun GlassLivePreview(glass: GlassStyle, adaptive: Boolean, modifier: Modifier = Modifier) {
+    val panelShape = RoundedCornerShape(24.dp)
+    val ink = Color.White
     Box(
-        Modifier.fillMaxWidth().height(82.dp).clip(RoundedCornerShape(12.dp))
-            .background(Brush.linearGradient(listOf(Candy.Bubblegum, Candy.Sky, Candy.Mint))),
+        modifier.fillMaxWidth().height(232.dp).clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(Candy.Bubblegum, Candy.Sky, Candy.Mint, Candy.Lemon))),
     ) {
-        Box(
-            Modifier.align(Alignment.Center).size(width = 84.dp, height = 44.dp)
-                .glass(
-                    shape = RoundedCornerShape(12.dp),
-                    wash = clear.glass,
-                    blur = 8.dp * preset.blur,
-                    lensHeight = 8.dp * preset.refractionHeight,
-                    lensAmount = 10.dp * preset.refractionAmount,
-                    styleOverride = preset,
-                    scaleByStyle = false,
-                ),
+        Canvas(Modifier.matchParentSize()) {
+            drawCircle(Candy.Lemon.copy(alpha = 0.85f), size.minDimension * 0.36f, Offset(size.width * 0.16f, size.height * 0.18f))
+            drawCircle(Candy.Sky.copy(alpha = 0.70f), size.minDimension * 0.30f, Offset(size.width * 0.86f, size.height * 0.26f))
+            drawCircle(Candy.Bubblegum.copy(alpha = 0.80f), size.minDimension * 0.30f, Offset(size.width * 0.22f, size.height * 0.88f))
+            drawCircle(Candy.Mint.copy(alpha = 0.80f), size.minDimension * 0.32f, Offset(size.width * 0.82f, size.height * 0.86f))
+            val stripe = 9.dp.toPx()
+            var x = -size.height
+            while (x < size.width) {
+                drawLine(
+                    Color.White.copy(alpha = 0.16f),
+                    Offset(x, 0f),
+                    Offset(x + size.height, size.height),
+                    strokeWidth = stripe,
+                )
+                x += stripe * 3
+            }
+        }
+        Text(
+            "Sonil",
+            Modifier.align(Alignment.TopStart).padding(16.dp),
+            style = MaterialTheme.typography.headlineMedium,
+            color = ink.copy(alpha = 0.92f),
         )
-        Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
-            AppIcons.Icon(icon, null, tint = clear.onGlass, size = 14.dp)
+        Column(
+            Modifier.align(Alignment.Center)
+                .padding(horizontal = 26.dp, vertical = 30.dp)
+                .fillMaxWidth()
+                .glass(
+                    shape = panelShape,
+                    wash = clear.glass,
+                    blur = 8.dp,
+                    lensHeight = 16.dp,
+                    lensAmount = 24.dp,
+                    styleOverride = glass,
+                    luminanceValue = if (adaptive) PreviewLuminance else null,
+                )
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text("Glass preview", style = MaterialTheme.typography.titleMedium, color = ink)
+            Text("A real surface, updated as you tune.", style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.82f))
+        }
+        Row(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)
+                .glass(
+                    shape = RoundedCornerShape(50),
+                    wash = clear.glass,
+                    blur = 8.dp,
+                    lensHeight = 16.dp,
+                    lensAmount = 24.dp,
+                    styleOverride = glass,
+                    luminanceValue = if (adaptive) PreviewLuminance else null,
+                )
+                .padding(horizontal = 20.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
+            Text("Tap the glass", style = MaterialTheme.typography.labelLarge, color = ink)
+        }
+        previewFallbackLabel(glass)?.let { label ->
+            Text(
+                label,
+                Modifier.align(Alignment.TopEnd).padding(12.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White,
+            )
         }
     }
 }
 
-/** The motion tile draws the actual damped curve its spring will follow. */
+/** What this device cannot draw, said plainly instead of silently dropping the effect. */
+private fun previewFallbackLabel(style: GlassStyle): String? {
+    val wantsLens = (style.refractionHeight > 0f && style.refractionAmount > 0f) ||
+        style.depthEffect || style.chromaticAberration
+    return when {
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S && style.blur > 0f ->
+            "Blur needs Android 12 — showing tint only"
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && wantsLens ->
+            "Refraction needs Android 13 — showing blur and tint"
+        else -> null
+    }
+}
+
+@Composable
+private fun MotionCarousel(selected: MotionStyle, onSelect: (MotionStyle) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).iosHorizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        MotionStyle.Presets.forEach { preset ->
+            ChoiceTile(
+                label = preset.label,
+                selected = selected == preset,
+                onClick = { onSelect(preset) },
+                preview = { SpringCurvePreview(preset) },
+            )
+        }
+    }
+}
+
+/** The motion tile draws the actual damped curve, scaled so its overshoot never leaves the tile. */
 @Composable
 private fun SpringCurvePreview(motion: MotionStyle) {
     val ink = clear.onGlass
+    val samples = remember(motion) { springSamples(motion) }
     Canvas(Modifier.fillMaxWidth().height(82.dp)) {
-        val damping = 1f + (0.5f - motion.bounce) * 1.2f
+        val low = min(samples.minOrNull() ?: 0f, 0f)
+        val high = max(samples.maxOrNull() ?: 1f, 1f)
+        val pad = (high - low) * 0.08f
+        val top = high + pad
+        val bottom = low - pad
         val w = size.width
         val h = size.height
-        drawLine(ink.copy(alpha = 0.2f), Offset(0f, h * 0.5f), Offset(w, h * 0.5f), strokeWidth = 1.dp.toPx())
+        fun yOf(v: Float): Float = h * ((top - v) / (top - bottom))
+        // The grey line marks the target the spring is settling toward.
+        drawLine(ink.copy(alpha = 0.25f), Offset(0f, yOf(1f)), Offset(w, yOf(1f)), strokeWidth = 1.dp.toPx())
         val path = Path()
-        for (i in 0..120) {
-            val x = i / 120f
-            val t = x * 6f
-            val value = 1f - exp(-0.8f * damping * t) * cos(2.4f * t * motion.speed)
-            val y = h * (0.14f + 0.72f * (1f - (value.coerceIn(-0.2f, 1.4f) / 1.4f)))
-            if (i == 0) path.moveTo(x * w, y) else path.lineTo(x * w, y)
+        samples.forEachIndexed { i, value ->
+            val x = (i / (samples.lastIndex.coerceAtLeast(1)).toFloat()) * w
+            val y = yOf(value)
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
         drawPath(path, ink.copy(alpha = 0.9f), style = Stroke(width = 2.dp.toPx()))
+    }
+}
+
+/** Pure preview samples: the damped spring the old graph drew, kept separate so it can be checked. */
+internal fun springSamples(motion: MotionStyle, count: Int = 120): FloatArray {
+    val damping = 1f + (0.5f - motion.bounce) * 1.2f
+    return FloatArray(count + 1) { i ->
+        val t = (i / count.toFloat()) * 6f
+        1f - exp(-0.8f * damping * t) * cos(2.4f * t * motion.speed)
     }
 }

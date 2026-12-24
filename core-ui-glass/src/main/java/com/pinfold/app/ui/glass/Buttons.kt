@@ -62,20 +62,24 @@ internal fun rememberDelayedAction(): (() -> Unit) -> Unit {
     val pending = remember { booleanArrayOf(false) }
     return remember(scope) {
         { action ->
+            // A double tap is one action: the guard lasts for the delay and a short beat after it,
+            // so a second tap during the beat (or an instant action's debounce window) is ignored.
             val millis = InteractionSettings.delayMillis
-            if (millis <= 0L) {
-                action()
-            } else if (!pending[0]) {
+            if (!pending[0]) {
                 pending[0] = true
                 scope.launch {
-                    delay(millis)
-                    pending[0] = false
+                    if (millis > 0L) delay(millis)
                     action()
+                    delay(TapGuardMillis)
+                    pending[0] = false
                 }
             }
         }
     }
 }
+
+/** How long a press keeps the action guard after it runs; also the debounce for instant actions. */
+private const val TapGuardMillis = 250L
 
 /**
  * The pressable glass both buttons share: refracts [LocalBackdrop], swells, leans, blooms and jiggles,
@@ -101,6 +105,7 @@ private fun Modifier.glassControl(
     aroundOut: ((SurroundLuminance?) -> Unit)? = null,
     flatWash: Boolean = false,
     toastSurface: Boolean = false,
+    enabled: Boolean = true,
 ): Modifier {
     val backdrop = LocalBackdrop.current
     // Adaptive luminance on: the glass reads the screen around it and turns to suit, its frost,
@@ -148,6 +153,7 @@ private fun Modifier.glassControl(
             .combinedClickable(
                 interactionSource = source,
                 indication = null,
+                enabled = enabled,
                 role = Role.Button,
                 onClick = { if (tap != null && highlight.expandProgress < 0.5f) haptics?.play(tap); dispatch(latestClick) },
                 onLongClick = if (onLongClick != null) ({ armed[0] = true; haptics?.play(Feel.Bloom) }) else null,
@@ -204,6 +210,7 @@ private fun Modifier.glassControl(
         .combinedClickable(
             interactionSource = source,
             indication = null,
+            enabled = enabled,
             role = Role.Button,
             onClick = { if (tap != null && highlight.expandProgress < 0.5f) haptics?.play(tap); dispatch(latestClick) },
             onLongClick = if (onLongClick != null) ({ armed[0] = true; haptics?.play(Feel.Bloom) }) else null,
@@ -297,6 +304,7 @@ fun GlassPill(
     tap: Feel? = Feel.Tap,
     flatWash: Boolean = false,
     toastSurface: Boolean = false,
+    enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
     val candy = tint.isSpecified || tintAt != null
@@ -306,8 +314,9 @@ fun GlassPill(
     CompositionLocalProvider(LocalGlassInk provides probe.color) {
         Row(
             modifier
+                .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
                 .then(probe.modifier)
-                .glassControl(ChromeCapsule, onClick, onLongClick, tint, if (tintAt != null) Color.Unspecified else surface, blur, label, tap = tap, bloom = true, tintAt = tintAt, flatWash = flatWash, toastSurface = toastSurface)
+                .glassControl(ChromeCapsule, onClick, onLongClick, tint, if (tintAt != null) Color.Unspecified else surface, blur, label, tap = tap, bloom = true, tintAt = tintAt, flatWash = flatWash, toastSurface = toastSurface, enabled = enabled)
                 .height(height)
                 .padding(horizontal = horizontalPadding),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),

@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.dp
@@ -46,10 +47,17 @@ fun GlassDropdown(
     selected: String,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
-        GlassPillButton(onClick = { expanded = true }, height = 48.dp, label = label) {
+        GlassPillButton(
+            onClick = { if (enabled) expanded = true },
+            height = 48.dp,
+            label = label,
+            modifier = Modifier.alpha(if (enabled) 1f else 0.45f),
+            enabled = enabled,
+        ) {
             Text("$label: ${displayOption(selected)}", color = SavelinGlass.ink)
             AppIcons.Icon(AppIcons.Expand, null, tint = SavelinGlass.inkSoft, size = 16.dp)
         }

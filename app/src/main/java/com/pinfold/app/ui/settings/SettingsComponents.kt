@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -36,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -230,7 +232,7 @@ fun SettingsRow(
     Row(
         Modifier.fillMaxWidth().heightIn(min = 54.dp)
             .pressable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(horizontal = 16.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -277,17 +279,18 @@ fun Chevron() {
 
 /** The green iOS-style switch of the reference screen. */
 @Composable
-fun GlassSwitch(checked: Boolean, onChange: (Boolean) -> Unit, accent: Color = settingsColors.green) {
-    SettingsSwitch(checked = checked, onChange = onChange)
+fun GlassSwitch(checked: Boolean, onChange: (Boolean) -> Unit, accent: Color = settingsColors.green, enabled: Boolean = true) {
+    SettingsSwitch(checked = checked, onChange = onChange, enabled = enabled)
 }
 
 @Composable
-internal fun SettingsSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SettingsSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
     val theme = settingsColors
     val track = if (checked) theme.green else theme.ink.copy(alpha = 0.16f)
     Box(
         Modifier.size(width = 52.dp, height = 31.dp).clip(RoundedCornerShape(50)).background(track)
-            .clickable { onChange(!checked) }
+            .alpha(if (enabled) 1f else 0.45f)
+            .clickable(enabled = enabled) { if (enabled) onChange(!checked) }
             .padding(2.dp),
         contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
@@ -317,7 +320,7 @@ fun ChoiceTile(
     val theme = settingsColors
     val shape = RoundedCornerShape(16.dp)
     Column(
-        modifier.sizeIn(minWidth = 116.dp, minHeight = 134.dp, maxWidth = 116.dp, maxHeight = 134.dp)
+        modifier.width(116.dp).heightIn(min = 134.dp)
             .clip(shape)
             .background(theme.card)
             .border(1.dp, if (selected) theme.ink else theme.hairline, shape)
@@ -348,14 +351,19 @@ fun ExpandableRow(title: String, icon: Int, expanded: Boolean, onToggle: () -> U
     })
 }
 
+/** Two decimal places at most, trailing zeros trimmed: 1.5, 0.25, 2 (never a truncated 1.49). */
+internal fun formatSliderValue(value: Float): String =
+    String.format(java.util.Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
+
 @Composable
-fun FineSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+fun FineSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit, enabled: Boolean = true) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+            .alpha(if (enabled) 1f else 0.45f),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            "$label: ${(value * 100).toInt() / 100f}",
+            "$label: ${formatSliderValue(value)}",
             style = ClearType.Caption,
             color = settingsColors.ink,
         )
@@ -365,6 +373,7 @@ fun FineSlider(label: String, value: Float, range: ClosedFloatingPointRange<Floa
             range = range,
             modifier = Modifier.fillMaxWidth(),
             accent = settingsColors.ink,
+            enabled = enabled,
         )
     }
 }

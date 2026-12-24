@@ -60,7 +60,7 @@ fun Modifier.glass(
     val effectStyle = if (scaleByStyle) style else style.copy(blur = 1f, refractionHeight = 1f, refractionAmount = 1f)
     fun Color.surfaceWash(): Color = if (tintWash) glassTint(style) else this
     // adaptive: the glass answers what is behind it instead of wearing the theme's wash
-    if (luminance != null) return drawBackdrop(
+    if (luminance != null) return clip(shape).drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         shadow = null,
@@ -70,7 +70,7 @@ fun Modifier.glass(
         onDrawSurface = { drawRect(adaptiveWash(luminance.value).surfaceWash()) },
     )
     // The toast recipe with a fixed reading: same effects and wash, without a per-surface recorder.
-    if (luminanceValue != null && luminance == null) return drawBackdrop(
+    if (luminanceValue != null && luminance == null) return clip(shape).drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         shadow = null,
@@ -83,7 +83,7 @@ fun Modifier.glass(
     val around = rememberSurroundLuminance()
     if (around != null && styleOverride == null) {
         val base = style.adaptiveBase.let { if (scaleByStyle) it else it.copy(blur = 1f, refractionHeight = 1f, refractionAmount = 1f) }
-        return then(around.modifier).drawBackdrop(
+        return clip(shape).then(around.modifier).drawBackdrop(
             backdrop = backdrop,
             shape = { shape },
             shadow = null,
@@ -92,7 +92,7 @@ fun Modifier.glass(
             onDrawSurface = { if (wash.isSpecified) drawRect(wash.surfaceWash()) },
         )
     }
-    return drawBackdrop(
+    return clip(shape).drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         shadow = null,

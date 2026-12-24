@@ -190,9 +190,10 @@ fun GlassPillButton(
     label: String? = null,
     onLongClick: (() -> Unit)? = null,
     tap: Feel? = Feel.Tap,
+    enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
-    GlassPill(onClick = onClick, modifier = modifier, height = height, label = label, onLongClick = onLongClick, tap = tap, content = content)
+    GlassPill(onClick = onClick, modifier = modifier, height = height, label = label, onLongClick = onLongClick, tap = tap, enabled = enabled, content = content)
 }
 
 /** A neutral glass circle button: no candy fill, the theme's ink, the shared liquid press and haptics. */
