@@ -44,8 +44,10 @@ import com.pinfold.app.ui.glass.GlassSheet
 import com.pinfold.app.ui.glass.GlassStyle
 import com.pinfold.app.ui.glass.InteractionSettings
 import com.pinfold.app.ui.glass.LocalBackdrop
+import com.pinfold.app.ui.glass.LocalTouchHold
 import com.pinfold.app.ui.glass.MotionSettings
 import com.pinfold.app.ui.glass.MotionStyle
+import com.pinfold.app.ui.glass.TouchHoldStyle
 import com.pinfold.app.ui.glass.glass
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
@@ -72,6 +74,9 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
     val appliedAdaptive = settings.adaptiveLuminance
     var draftGlass by remember { mutableStateOf(appliedGlass) }
     var draftAdaptive by remember { mutableStateOf(appliedAdaptive) }
+    var draftHoldEnabled by remember { mutableStateOf(settings.touchHoldEffect) }
+    var draftHoldDelayMs by remember { mutableIntStateOf(settings.holdDelayMs) }
+    var draftHoldEffect by remember { mutableStateOf(settings.holdEffect) }
     var glassFine by remember { mutableStateOf(false) }
     var motionFine by remember { mutableStateOf(false) }
     var leavePrompt by remember { mutableStateOf(false) }
@@ -79,11 +84,16 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
     var appliedPulse by remember { mutableIntStateOf(0) }
     var showApplied by remember { mutableStateOf(false) }
 
-    val dirty = draftGlass != appliedGlass || draftAdaptive != appliedAdaptive
+    val appliedHold = TouchHoldStyle(settings.touchHoldEffect, settings.holdDelayMs, settings.holdEffect)
+    val draftHold = TouchHoldStyle(draftHoldEnabled, draftHoldDelayMs, draftHoldEffect)
+    val dirty = draftGlass != appliedGlass || draftAdaptive != appliedAdaptive || draftHold != appliedHold
 
     val applyDraft: () -> Unit = {
         if (draftGlass != appliedGlass) GlassSettings.update(context, draftGlass)
         if (draftAdaptive != appliedAdaptive) viewModel.setSetting("adaptiveLuminance", draftAdaptive)
+        if (draftHold.enabled != appliedHold.enabled) viewModel.setSetting("touchHoldEffect", draftHold.enabled)
+        if (draftHold.delayMs != appliedHold.delayMs) viewModel.setSetting("holdDelayMs", draftHold.delayMs)
+        if (draftHold.effect != appliedHold.effect) viewModel.setSetting("holdEffect", draftHold.effect)
         appliedPulse++
     }
 
@@ -94,6 +104,11 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
         MotionSettings.update(context, MotionStyle.Default)
         viewModel.setSetting("adaptiveLuminance", true)
         viewModel.setSetting("touchHoldEffect", true)
+        viewModel.setSetting("holdDelayMs", 350)
+        viewModel.setSetting("holdEffect", "MAGNIFY")
+        draftHoldEnabled = true
+        draftHoldDelayMs = 350
+        draftHoldEffect = "MAGNIFY"
         InteractionSettings.setEnabled(context, true)
         InteractionSettings.setPreset(context, InteractionSettings.Preset.SNAPPY)
         appliedPulse++
@@ -125,6 +140,7 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
                     GlassLivePreview(
                         glass = draftGlass,
                         adaptive = draftAdaptive,
+                        touchHold = draftHold,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                     GlassDropdown(
@@ -209,14 +225,43 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
                         FineSlider("Stretch", motion.stretch, 0f..2f) { MotionSettings.update(context, motion.copy(stretch = it)) }
                         FineSlider("Bloom", motion.bloom, 0f..2f) { MotionSettings.update(context, motion.copy(bloom = it)) }
                     }
+                }
+            }
+        }
+
+        SettingsSection("TOUCH AND HOLD") {
+            SettingsCard(contentPadding = PaddingValues(vertical = 8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SettingsRow(
                         icon = AppIcons.Haptics,
                         tileColor = Candy.Mint,
-                        title = "Touch and hold effects",
+                        title = "Touch and hold effect",
+                        subtitle = "Swell the glass while a finger rests on it",
                         trailing = {
-                            GlassSwitch(checked = settings.touchHoldEffect, onChange = { viewModel.setSetting("touchHoldEffect", it) })
+                            GlassSwitch(
+                                checked = draftHoldEnabled,
+                                onChange = { draftHoldEnabled = it },
+                            )
                         },
                     )
+                    if (draftHoldEnabled) {
+                        GlassDropdown(
+                            label = "Hold effect",
+                            options = TouchHoldStyle.EffectOptions,
+                            selected = draftHoldEffect,
+                            onSelect = { draftHoldEffect = it },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        )
+                        FineSlider("Hold delay", draftHoldDelayMs.toFloat(), 100f..1000f) {
+                            draftHoldDelayMs = it.toInt()
+                        }
+                        Text(
+                            "Hold the glass in the live preview to feel the effect. ${draftHoldDelayMs} ms delay.",
+                            modifier = Modifier.padding(start = 50.dp, end = 16.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = clear.onGlassSoft,
+                        )
+                    }
                 }
             }
         }
@@ -319,7 +364,12 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
 
 /** The whole glass recipe over a busy, colourful pattern: the same renderer the app uses. */
 @Composable
-private fun GlassLivePreview(glass: GlassStyle, adaptive: Boolean, modifier: Modifier = Modifier) {
+private fun GlassLivePreview(
+    glass: GlassStyle,
+    adaptive: Boolean,
+    touchHold: TouchHoldStyle,
+    modifier: Modifier = Modifier,
+) {
     val panelShape = RoundedCornerShape(24.dp)
     val ink = Color.White
     // The preview must refract its own pattern, never the app behind the settings card: capture the
@@ -359,7 +409,7 @@ private fun GlassLivePreview(glass: GlassStyle, adaptive: Boolean, modifier: Mod
                 color = ink.copy(alpha = 0.92f),
             )
         }
-        CompositionLocalProvider(LocalBackdrop provides combined) {
+        CompositionLocalProvider(LocalBackdrop provides combined, LocalTouchHold provides touchHold) {
             Column(
                 Modifier.align(Alignment.Center)
                     .padding(horizontal = 26.dp, vertical = 30.dp)
@@ -379,22 +429,13 @@ private fun GlassLivePreview(glass: GlassStyle, adaptive: Boolean, modifier: Mod
                 Text("Glass preview", style = MaterialTheme.typography.titleMedium, color = ink)
                 Text("A real surface, updated as you tune.", style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.82f))
             }
-            Row(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)
-                    .glass(
-                        shape = RoundedCornerShape(50),
-                        wash = clear.glass,
-                        blur = 8.dp,
-                        lensHeight = 16.dp,
-                        lensAmount = 24.dp,
-                        styleOverride = glass,
-                        luminanceValue = if (adaptive) PreviewLuminance else null,
-                    )
-                    .padding(horizontal = 20.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            GlassPillButton(
+                onClick = {},
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
+                height = 44.dp,
+                styleOverride = glass,
             ) {
-                Text("Tap the glass", style = MaterialTheme.typography.labelLarge, color = ink)
+                Text("Touch and hold the glass", style = MaterialTheme.typography.labelLarge, color = ink)
             }
         }
         previewFallbackLabel(glass)?.let { label ->

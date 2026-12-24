@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -42,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -53,12 +53,13 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.floatingLayer
 import com.pinfold.app.ui.glass.theme.Candy
 import com.pinfold.app.ui.glass.theme.ClearType
 import com.pinfold.app.ui.glass.theme.clear
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * THE SHEET SYSTEM. Every floating surface in the app is a bottom sheet built from this file: one
@@ -66,12 +67,12 @@ import kotlinx.coroutines.launch
  * controls, and a footer of pill buttons. There is one way to float content now — no centred dialog
  * and no corner popover — so a pop-up reads the same wherever it is opened.
  *
- * The card rises on the glass spring and folds away on an accelerating curve. The finger can drag it
- * down to dismiss and pulling it up rubber-bands. It slides as a finished texture, so nothing behind
- * it is re-sampled while it moves.
+ * The card glides in and out on the same eased curve as the rest of the app — no overshoot and no
+ * spring bounce. It is moved with layout offset (not a pre-recorded layer) so the live backdrop is
+ * sampled again on every frame of the open, close and drag, keeping the world visible through it.
  */
-private val SheetEnter: AnimationSpec<Float> get() = IosMotion.spec(IosMotion.MenuDamping, IosMotion.PressStiffness, 0.001f)
-private val SheetExit: AnimationSpec<Float> get() = IosMotion.alpha(IosMotion.PressStiffness)
+private val SheetEnter: AnimationSpec<Float> get() = Fluid.rise()
+private val SheetExit: AnimationSpec<Float> get() = Fluid.sheetLeave()
 private const val DragDismissFraction = 0.28f
 private const val DragDismissVelocity = 1100f
 
@@ -134,14 +135,12 @@ fun GlassSheet(
                     .fillMaxWidth()
                     .heightIn(max = maxH)
                     .onSizeChanged { height = it.height.toFloat() }
-                    .floatingLayer {
-                        val travel = size.height + 48.dp.toPx()
-                        translationY = (1f - appear.value) * travel + drag.value
-                        val up = (-drag.value).coerceAtLeast(0f)
-                        if (up > 0f && size.height > 0f) {
-                            scaleY = 1f + up / size.height * 0.45f
-                            transformOrigin = TransformOrigin(0.5f, 1f)
-                        }
+                    .offset {
+                        val travel = height + with(density) { 48.dp.toPx() }
+                        IntOffset(
+                            x = 0,
+                            y = ((1f - appear.value) * travel + drag.value).roundToInt(),
+                        )
                     }
                     .clickable(remember { MutableInteractionSource() }, null) {}
                     .draggable(
@@ -160,11 +159,9 @@ fun GlassSheet(
                                 appear.snapTo(from)
                                 onDismiss()
                             } else {
-                                drag.animateTo(
-                                    0f,
-                                    IosMotion.spec(IosMotion.PressDamping, IosMotion.PressStiffness),
-                                    if (MotionSettings.reduceMotion) 0f else velocity,
-                                )
+                                // A short ease back, never a spring: releasing the drag must not
+                                // bounce the sheet or overshoot its resting place.
+                                drag.animateTo(0f, Fluid.quick())
                             }
                         },
                     ),

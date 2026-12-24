@@ -64,8 +64,6 @@ import com.pinfold.app.network.image.FaviconPaths
 import com.pinfold.app.network.resolvers.FaviconHostPolicy
 import com.pinfold.app.ui.components.AppIcons
 import com.pinfold.app.ui.components.DiagnosticsToast
-import com.pinfold.app.ui.components.GlassMenuItem
-import com.pinfold.app.ui.components.GlassMenuOverlay
 import com.pinfold.app.ui.components.ReminderPickerDialog
 import com.pinfold.app.ui.components.SealedFile
 import com.pinfold.app.ui.components.rememberIosFlingBehavior
@@ -76,6 +74,8 @@ import com.pinfold.app.ui.glass.GlassChip
 import com.pinfold.app.ui.glass.GlassCircle
 import com.pinfold.app.ui.glass.GlassHost
 import com.pinfold.app.ui.glass.GlassPill
+import com.pinfold.app.ui.glass.GlassSheet
+import com.pinfold.app.ui.glass.SheetRow
 import com.pinfold.app.ui.glass.IosMotion
 import com.pinfold.app.ui.glass.LightGlassChip
 import com.pinfold.app.ui.glass.MotionSettings
@@ -242,33 +242,47 @@ fun HomeScreen(
         }
     }
         quickMenu?.let { chosen ->
-            GlassMenuOverlay(
-                title = chosen.bookmark.displayTitle.ifBlank { chosen.bookmark.title },
+            GlassSheet(
                 onDismiss = { quickMenu = null },
-                items = listOf(
-                    GlassMenuItem(AppIcons.Open, "Open", onClick = {
-                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(chosen.bookmark.url)))
-                    }),
-                    GlassMenuItem(AppIcons.Card, "Details", onClick = { onOpen(chosen) }),
-                    GlassMenuItem(AppIcons.Important, "Important", onClick = {
-                        val next = !chosen.bookmark.isImportant
-                        viewModel.setImportant(chosen.bookmark, next)
-                        starToast = if (next) "Starred" else "Unstarred"
-                    }),
-                    GlassMenuItem(
-                        if (chosen.bookmark.id in reminderIds) AppIcons.ReminderMuted else AppIcons.Reminder,
-                        if (chosen.bookmark.id in reminderIds) "Clear reminder" else "Reminder",
-                        onClick = {
-                            if (chosen.bookmark.id in reminderIds) viewModel.clearReminder(chosen.bookmark)
-                            else reminderTarget = chosen
-                        },
-                    ),
-                    GlassMenuItem(AppIcons.Share, "Share", onClick = {
-                        context.shareText(chosen.bookmark.url)
-                    }),
-                    GlassMenuItem(AppIcons.Delete, "Delete", destructive = true, onClick = { viewModel.delete(chosen.bookmark) }),
-                ),
-            )
+                title = chosen.bookmark.displayTitle.ifBlank { chosen.bookmark.title },
+            ) {
+                SheetRow(label = "Open", iconRes = AppIcons.Open, onClick = {
+                    quickMenu = null
+                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(chosen.bookmark.url)))
+                })
+                SheetRow(label = "Details", iconRes = AppIcons.Card, onClick = {
+                    quickMenu = null
+                    onOpen(chosen)
+                })
+                SheetRow(label = "Important", iconRes = AppIcons.Important, onClick = {
+                    quickMenu = null
+                    val next = !chosen.bookmark.isImportant
+                    viewModel.setImportant(chosen.bookmark, next)
+                    starToast = if (next) "Starred" else "Unstarred"
+                })
+                SheetRow(
+                    label = if (chosen.bookmark.id in reminderIds) "Clear reminder" else "Reminder",
+                    iconRes = if (chosen.bookmark.id in reminderIds) AppIcons.ReminderMuted else AppIcons.Reminder,
+                    onClick = {
+                        quickMenu = null
+                        if (chosen.bookmark.id in reminderIds) viewModel.clearReminder(chosen.bookmark)
+                        else reminderTarget = chosen
+                    },
+                )
+                SheetRow(label = "Share", iconRes = AppIcons.Share, onClick = {
+                    quickMenu = null
+                    context.shareText(chosen.bookmark.url)
+                })
+                SheetRow(
+                    label = "Delete",
+                    iconRes = AppIcons.Delete,
+                    destructive = true,
+                    onClick = {
+                        quickMenu = null
+                        viewModel.delete(chosen.bookmark)
+                    },
+                )
+            }
         }
         reminderTarget?.let { target ->
             ReminderPickerDialog(

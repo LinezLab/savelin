@@ -113,6 +113,8 @@ class InteractiveHighlight(
     val animationScope: CoroutineScope,
     val position: (size: Size, offset: Offset) -> Offset = { _, offset -> offset },
     private val longPressExpand: Boolean = false,
+    private val holdDelayMs: Int = 350,
+    private val holdEffect: String = "MAGNIFY",
     private val onLongPressExpand: (() -> Unit)? = null,
 ) {
     private val pressInSpec get() = SpringMotion.pressIn()
@@ -238,7 +240,7 @@ half4 main(float2 coord) {
     }
 
     val gestureModifier: Modifier = Modifier.pointerInput(animationScope) {
-        val longPressMs = viewConfiguration.longPressTimeoutMillis
+        val longPressMs = holdDelayMs.toLong().coerceIn(80L, 1_500L)
         val slop = viewConfiguration.touchSlop
         inspectDragGestures(
             onDragStart = { down ->
@@ -258,7 +260,8 @@ half4 main(float2 coord) {
                         delay(longPressMs)
                         onLongPressExpand?.invoke()
                         launch { bloomGlowAnim.animateTo(1f, glowInSpec) }
-                        expandAnim.animateTo(1f, expandInSpec)
+                        val expansion = if (holdEffect.equals("GLOW", ignoreCase = true)) 0.18f else 1f
+                        expandAnim.animateTo(expansion, expandInSpec)
                     }
                 }
             },

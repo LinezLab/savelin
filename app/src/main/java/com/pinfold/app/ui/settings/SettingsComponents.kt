@@ -1,5 +1,12 @@
 package com.pinfold.app.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,11 +41,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -212,6 +221,55 @@ fun SettingsSectionHeader(text: String) {
         color = settingsColors.inkSoft,
         modifier = Modifier.padding(start = 18.dp, top = 4.dp, bottom = 2.dp),
     )
+}
+
+/**
+ * A collapsible Settings category. Every category starts folded so the whole page fits in a few
+ * rows; opening and closing use a timed slide, never a spring, so the page never bounces.
+ */
+@Composable
+fun SettingsCategory(
+    title: String,
+    subtitle: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val theme = settingsColors
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(theme.card)
+                .clickable { expanded = !expanded }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = ClearType.BodyStrong, color = theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (subtitle != null) {
+                    Text(subtitle, style = ClearType.Caption, color = theme.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            AppIcons.Icon(
+                AppIcons.Expand,
+                if (expanded) "Collapse $title" else "Expand $title",
+                modifier = Modifier.rotate(if (expanded) 180f else 0f),
+                tint = theme.inkSoft,
+                size = 18.dp,
+            )
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(
+                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                expandFrom = Alignment.Top,
+            ) + fadeIn(tween(160, easing = FastOutSlowInEasing)),
+            exit = shrinkVertically(
+                animationSpec = tween(180, easing = FastOutSlowInEasing),
+                shrinkTowards = Alignment.Top,
+            ) + fadeOut(tween(120, easing = FastOutSlowInEasing)),
+        ) {
+            Column(Modifier.padding(top = 8.dp)) { content() }
+        }
+    }
 }
 
 /**

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 
 /** A short beat between a glass tap and its action, so the press is seen first. */
 object InteractionSettings {
@@ -42,3 +43,20 @@ object InteractionSettings {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_PRESET, value.name).apply()
     }
 }
+
+/**
+ * The touch-and-hold behaviour shared by the live preview and every glass control. It is supplied
+ * from the persisted app settings at the root so changing the hold switch, delay or effect updates
+ * all controls and the preview immediately, not only after a restart.
+ */
+data class TouchHoldStyle(
+    val enabled: Boolean = true,
+    val delayMs: Int = 350,
+    val effect: String = "MAGNIFY",
+) {
+    companion object {
+        val EffectOptions = listOf("MAGNIFY", "GLOW")
+    }
+}
+
+val LocalTouchHold = staticCompositionLocalOf { TouchHoldStyle() }

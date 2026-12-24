@@ -106,6 +106,8 @@ private fun Modifier.glassControl(
     flatWash: Boolean = false,
     toastSurface: Boolean = false,
     enabled: Boolean = true,
+    /** A draft material for a settings preview; null uses the applied app material. */
+    styleOverride: GlassStyle? = null,
 ): Modifier {
     val backdrop = LocalBackdrop.current
     // Adaptive luminance on: the glass reads the screen around it and turns to suit, its frost,
@@ -119,10 +121,18 @@ private fun Modifier.glassControl(
     val haptics = LocalHaptics.current
     val currentHaptics by rememberUpdatedState(haptics)
     val hasLongClick by rememberUpdatedState(onLongClick != null)
-    val highlight = remember(scope, bloom) {
-        InteractiveHighlight(scope, longPressExpand = bloom, onLongPressExpand = {
-            if (!hasLongClick) currentHaptics?.play(Feel.Bloom)
-        })
+    val touchHold = LocalTouchHold.current
+    val holdEnabled = bloom && touchHold.enabled
+    val highlight = remember(scope, holdEnabled, touchHold.delayMs, touchHold.effect) {
+        InteractiveHighlight(
+            scope,
+            longPressExpand = holdEnabled,
+            holdDelayMs = touchHold.delayMs,
+            holdEffect = touchHold.effect,
+            onLongPressExpand = {
+                if (!hasLongClick) currentHaptics?.play(Feel.Bloom)
+            },
+        )
     }
     // an overlay opening (often by this very press) settles the press at once, so the scene under the
     // overlay stops changing and isn't redrawn under it frame after frame
@@ -141,7 +151,7 @@ private fun Modifier.glassControl(
             }
         }
     }
-    val style = if (around != null) GlassSettings.style.adaptiveBase else GlassSettings.style
+    val style = styleOverride ?: if (around != null) GlassSettings.style.adaptiveBase else GlassSettings.style
     // a toast surface answers the toast's fixed reading, not a recorded one (no layer to restore)
     val toastLum = toastLuminance
     val toastStyle = GlassSettings.style
@@ -305,6 +315,7 @@ fun GlassPill(
     flatWash: Boolean = false,
     toastSurface: Boolean = false,
     enabled: Boolean = true,
+    styleOverride: GlassStyle? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val candy = tint.isSpecified || tintAt != null
@@ -316,7 +327,7 @@ fun GlassPill(
             modifier
                 .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
                 .then(probe.modifier)
-                .glassControl(ChromeCapsule, onClick, onLongClick, tint, if (tintAt != null) Color.Unspecified else surface, blur, label, tap = tap, bloom = true, tintAt = tintAt, flatWash = flatWash, toastSurface = toastSurface, enabled = enabled)
+                .glassControl(ChromeCapsule, onClick, onLongClick, tint, if (tintAt != null) Color.Unspecified else surface, blur, label, tap = tap, bloom = true, tintAt = tintAt, flatWash = flatWash, toastSurface = toastSurface, enabled = enabled, styleOverride = styleOverride)
                 .height(height)
                 .padding(horizontal = horizontalPadding),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),

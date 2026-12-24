@@ -66,6 +66,8 @@ import com.pinfold.app.ui.glass.Aurora
 import com.pinfold.app.ui.glass.AuroraMoods
 import com.pinfold.app.ui.glass.GlassStage
 import com.pinfold.app.ui.glass.MotionSettings
+import com.pinfold.app.ui.glass.LocalTouchHold
+import com.pinfold.app.ui.glass.TouchHoldStyle
 import com.pinfold.app.ui.components.AppIcons
 import com.pinfold.app.ui.components.CrashReportNotice
 import com.pinfold.app.ui.components.FilterRail
@@ -327,6 +329,13 @@ fun App(
     } else {
         0.dp
     }
+    CompositionLocalProvider(
+        LocalTouchHold provides TouchHoldStyle(
+            enabled = appearance.touchHoldEffect,
+            delayMs = appearance.holdDelayMs,
+            effect = appearance.holdEffect,
+        ),
+    ) {
     OverscrollProvider(scrollFactory, scrollStyle.bounceStyle) {
     GlassStage(
         wallpaper = {
@@ -546,5 +555,6 @@ fun App(
             }
         }
     )
+    }
     }
 }
