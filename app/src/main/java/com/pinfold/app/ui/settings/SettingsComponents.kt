@@ -300,7 +300,7 @@ fun SettingsScaffold(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                     )
                     Spacer(Modifier.size(8.dp))
                     Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
@@ -472,12 +472,13 @@ fun SettingsCategory(
         label = "categoryBadgeSize",
     )
     GlowCard(accent = accent, modifier = Modifier.fillMaxWidth()) {
-        // Badge on top, title under it, both on the card's centre axis. The block is exactly one
+        // Badge on top, title under it, both flush to the leading edge. The block is exactly one
         // seam height tall, so the glow can never drift as the card opens.
         Column(
             Modifier.fillMaxWidth().height(CardSeamY)
-                .clickable { expanded = !expanded },
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .clickable { expanded = !expanded }
+                .padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.Center,
         ) {
             GlowTile(categoryIcon, accent, size = badge, glyph = badge * 0.52f)
@@ -488,6 +489,8 @@ fun SettingsCategory(
                 color = theme.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Start,
             )
         }
         FadingHairline()
@@ -636,7 +639,7 @@ fun ChoiceTile(
             .border(1.dp, if (selected) theme.rimMid else theme.hairline, NeonShape)
             .pressable(onClick = onClick)
             .padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.Center,
     ) {
         Box(Modifier.height(82.dp).fillMaxWidth()) { preview() }
@@ -645,6 +648,7 @@ fun ChoiceTile(
             label,
             style = ClearType.Caption.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal),
             color = theme.ink,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Start,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
