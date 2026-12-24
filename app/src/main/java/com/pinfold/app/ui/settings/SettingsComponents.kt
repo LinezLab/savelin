@@ -2,6 +2,7 @@ package com.pinfold.app.ui.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -57,6 +58,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RadialGradientShader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -98,14 +100,29 @@ private fun GlowCard(
     val body = remember(theme.cardTop, theme.cardBottom) {
         Brush.verticalGradient(listOf(theme.cardTop, theme.cardBottom))
     }
-    // Stops for the seam glow, resolved into a shader at draw time so it fits the card exactly.
+    // Stops for the seam glow. The core is a hot, near-white version of the accent so the light
+    // reads as a lamp behind the hairline, exactly like the reference cards.
     val glowStops = remember(accent, theme.dark) {
-        arrayOf(
-            0.0f to accent.copy(alpha = if (theme.dark) 0.72f else 0.30f),
-            0.35f to accent.copy(alpha = if (theme.dark) 0.42f else 0.18f),
-            0.70f to accent.copy(alpha = if (theme.dark) 0.16f else 0.07f),
-            1.0f to Color.Transparent,
-        )
+        val hot = lerp(accent, Color.White, 0.42f)
+        if (theme.dark) {
+            arrayOf(
+                0.00f to hot.copy(alpha = 1.00f),
+                0.10f to hot.copy(alpha = 0.88f),
+                0.26f to accent.copy(alpha = 0.72f),
+                0.46f to accent.copy(alpha = 0.46f),
+                0.68f to accent.copy(alpha = 0.20f),
+                0.86f to accent.copy(alpha = 0.07f),
+                1.00f to Color.Transparent,
+            )
+        } else {
+            arrayOf(
+                0.00f to hot.copy(alpha = 0.62f),
+                0.14f to accent.copy(alpha = 0.40f),
+                0.38f to accent.copy(alpha = 0.20f),
+                0.68f to accent.copy(alpha = 0.07f),
+                1.00f to Color.Transparent,
+            )
+        }
     }
     val rim = remember(accent, theme.dark) {
         Brush.verticalGradient(
@@ -129,7 +146,31 @@ private fun GlowCard(
                     colorStops = glowStops.map { it.first },
                 )
                 val glow: Brush = ShaderBrush(shader)
-                onDrawBehind { drawRect(glow) }
+                val seamY = size.height * 0.62f
+                val seam = Brush.horizontalGradient(
+                    0.00f to Color.Transparent,
+                    0.18f to accent.copy(alpha = if (theme.dark) 0.55f else 0.35f),
+                    0.50f to lerpColor(accent, Color.White, 0.55f).copy(alpha = if (theme.dark) 1f else 0.75f),
+                    0.82f to accent.copy(alpha = if (theme.dark) 0.55f else 0.35f),
+                    1.00f to Color.Transparent,
+                )
+                onDrawBehind {
+                    drawRect(glow)
+                    // The hot line itself: a thin core with a soft band bleeding around it.
+                    val core = 1.5.dp.toPx()
+                    val band = 9.dp.toPx()
+                    drawRect(
+                        brush = seam,
+                        topLeft = Offset(0f, seamY - band),
+                        size = androidx.compose.ui.geometry.Size(size.width, band * 2f),
+                        alpha = 0.28f,
+                    )
+                    drawRect(
+                        brush = seam,
+                        topLeft = Offset(0f, seamY - core / 2f),
+                        size = androidx.compose.ui.geometry.Size(size.width, core),
+                    )
+                }
             }
             .border(1.dp, rim, shape)
             .padding(contentPadding),
@@ -137,7 +178,10 @@ private fun GlowCard(
     )
 }
 
-/** The rounded-square badge of the reference cards: a soft glass tile with the glyph in white. */
+/**
+ * The rounded-square badge of the reference cards: a glass tile with the glyph in white and its own
+ * accent halo, so the icon glows the same way the seam line does.
+ */
 @Composable
 private fun GlowTile(
     icon: Int,
@@ -148,13 +192,39 @@ private fun GlowTile(
 ) {
     val theme = settingsColors
     val tileShape = RoundedCornerShape(size / 3)
-    Box(
-        Modifier.size(size).clip(tileShape)
-            .background(Brush.verticalGradient(listOf(accent.copy(alpha = if (theme.dark) 0.55f else 0.22f), accent.copy(alpha = if (theme.dark) 0.22f else 0.12f))))
-            .border(1.dp, accent.copy(alpha = if (theme.dark) 0.55f else 0.30f), tileShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        AppIcons.Icon(icon, description, tint = if (theme.dark) Color.White else theme.ink, size = glyph)
+    val hot = lerpColor(accent, Color.White, 0.35f)
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                val spread = size.toPx() * 0.45f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(
+                            accent.copy(alpha = if (theme.dark) 0.70f else 0.28f),
+                            accent.copy(alpha = if (theme.dark) 0.22f else 0.10f),
+                            Color.Transparent,
+                        ),
+                    ),
+                    radius = size.toPx() * 0.5f + spread,
+                    center = Offset(this.size.width / 2f, this.size.height / 2f),
+                )
+            },
+        )
+        Box(
+            Modifier.fillMaxSize().clip(tileShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            hot.copy(alpha = if (theme.dark) 0.42f else 0.26f),
+                            accent.copy(alpha = if (theme.dark) 0.30f else 0.14f),
+                        ),
+                    ),
+                )
+                .border(1.dp, accent.copy(alpha = if (theme.dark) 0.70f else 0.38f), tileShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            AppIcons.Icon(icon, description, tint = if (theme.dark) Color.White else theme.ink, size = glyph)
+        }
     }
 }
 
@@ -372,16 +442,28 @@ fun SettingsSectionHeader(text: String) {
     )
 }
 
-/** A collapsible category: one neon card, folded by default, timed slide (never a spring). */
+/**
+ * A collapsible category: one card, folded by default, timed slide (never a spring).
+ *
+ * The badge sits at the trailing edge while the card is folded. Opening it shrinks the badge and
+ * moves it directly after the title, keeping the same row so it slides back to its exact place when
+ * the card closes again.
+ */
 @Composable
 fun SettingsCategory(
     title: String,
     subtitle: String? = null,
     accent: Color = Candy.Grape,
+    categoryIcon: Int = AppIcons.Settings,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val theme = settingsColors
+    val badge by animateDpAsState(
+        targetValue = if (expanded) 24.dp else 40.dp,
+        animationSpec = tween(240, easing = FastOutSlowInEasing),
+        label = "categoryBadgeSize",
+    )
     GlowCard(accent = accent, modifier = Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().clickable { expanded = !expanded }
@@ -395,8 +477,15 @@ fun SettingsCategory(
                 color = theme.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f, fill = false),
             )
+            if (expanded) {
+                GlowTile(categoryIcon, accent, size = badge, glyph = badge * 0.52f)
+            }
+            Spacer(Modifier.weight(1f))
+            if (!expanded) {
+                GlowTile(categoryIcon, accent, size = badge, glyph = badge * 0.52f)
+            }
             AppIcons.Icon(
                 AppIcons.Expand,
                 if (expanded) "Collapse $title" else "Expand $title",

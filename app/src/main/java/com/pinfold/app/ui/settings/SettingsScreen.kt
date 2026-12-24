@@ -103,7 +103,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
             onClick = { recoveryText = runCatching { RecoveryKey.encode(AtRest.ensureBackupKey()) }.getOrDefault(""); if (recoveryText.isNotBlank()) recoveryOpen = true },
         )
 
-        SettingsCategory("Appearance", "Theme, cards, background and effects") {
+        SettingsCategory(
+            "Appearance",
+            "Theme, cards, background and effects",
+            accent = Candy.Grape,
+            categoryIcon = AppIcons.Appearance,
+        ) {
             SettingsCard {
                 SettingsChoiceRow(AppIcons.Appearance, Candy.Grape, "Theme", settings.themeMode, listOf("AUTO", "LIGHT", "DARK")) { viewModel.setSetting("themeMode", it) }
                 SettingsDivider()
@@ -127,7 +132,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
             }
         }
 
-        SettingsCategory("Interaction", "Haptics, glass and motion") {
+        SettingsCategory(
+            "Interaction",
+            "Haptics, glass and motion",
+            accent = Candy.Mint,
+            categoryIcon = AppIcons.Haptics,
+        ) {
             SettingsCard {
                 SettingsRow(AppIcons.Haptics, Candy.Mint, "Haptic feedback", trailing = {
                     GlassSwitch(settings.haptics != "OFF", onChange = { viewModel.setHaptics(if (it) "LIGHT" else "OFF") })
@@ -137,7 +147,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
             }
         }
 
-        SettingsCategory("Privacy", "Lock, private vault and offline control") {
+        SettingsCategory(
+            "Privacy",
+            "Lock, private vault and offline control",
+            accent = Candy.Grape,
+            categoryIcon = AppIcons.Lock,
+        ) {
             SettingsCard {
             SettingsRow(AppIcons.Lock, Candy.Sky, "Enable finger print / Face ID", trailing = {
                 GlassSwitch(settings.biometricLock, onChange = { viewModel.setBiometricLock(it) })
@@ -165,7 +180,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         }
         }
 
-        SettingsCategory("Preferences", "Previews and clipboard helpers") {
+        SettingsCategory(
+            "Preferences",
+            "Previews and clipboard helpers",
+            accent = Candy.Mint,
+            categoryIcon = AppIcons.Refetch,
+        ) {
             SettingsCard {
             SettingsRow(AppIcons.Refetch, Candy.Mint, "Refetch missing previews", trailing = {
                 GlassSwitch(settings.refetchMissing, onChange = { viewModel.setSetting("refetchMissing", it) })
