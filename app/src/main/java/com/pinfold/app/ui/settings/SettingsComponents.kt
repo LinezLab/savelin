@@ -1,13 +1,5 @@
 package com.pinfold.app.ui.settings
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -460,28 +451,9 @@ fun SettingsSectionHeader(text: String) {
     )
 }
 
-/** A colour-coded group header used inside a category, like General / Cards / Effects. */
-@Composable
-fun SettingsGroupHeader(text: String, accent: Color) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 18.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(Modifier.size(5.dp).clip(CircleShape).background(accent))
-        Text(
-            text.uppercase(),
-            style = ClearType.Caption.copy(letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold),
-            color = accent,
-        )
-    }
-}
-
 /**
- * A collapsible category: one card, folded by default, timed slide (never a spring).
- *
- * The badge sits above the title, both centred on the card's axis, and the header keeps a fixed
- * height so the seam glow never moves. Opening a card only shrinks the badge in place.
+ * A category navigation card: title on the leading edge, badge on the trailing edge, caption in a
+ * band below. Tapping it opens that category's full screen, matching the reference flow.
  */
 @Composable
 fun SettingsCategory(
@@ -489,22 +461,15 @@ fun SettingsCategory(
     subtitle: String? = null,
     accent: Color = Candy.Grape,
     categoryIcon: Int = AppIcons.Settings,
-    content: @Composable ColumnScope.() -> Unit,
+    onClick: () -> Unit,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
     val theme = settingsColors
-    val badge by animateDpAsState(
-        targetValue = if (expanded) 34.dp else 54.dp,
-        animationSpec = tween(240, easing = FastOutSlowInEasing),
-        label = "categoryBadgeSize",
-    )
-    GlowCard(accent = accent, modifier = Modifier.fillMaxWidth()) {
-        // Title on the leading edge, badge on the trailing edge, both on one line. The block stays
-        // exactly one seam height tall so the glow never drifts as the card opens.
+    GlowCard(
+        accent = accent,
+        modifier = Modifier.fillMaxWidth().clip(NeonShape).clickable(onClick = onClick),
+    ) {
         Row(
-            Modifier.fillMaxWidth().height(CardSeamY)
-                .clickable { expanded = !expanded }
-                .padding(horizontal = 20.dp),
+            Modifier.fillMaxWidth().height(CardSeamY).padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -517,13 +482,12 @@ fun SettingsCategory(
                 modifier = Modifier.weight(1f),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Start,
             )
-            GlowTile(categoryIcon, accent, size = badge, glyph = badge * 0.52f)
+            GlowTile(categoryIcon, accent, size = 54.dp, glyph = 28.dp)
         }
         FadingHairline()
         Box(
             Modifier.fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(theme.wellTop, theme.wellBottom)))
-                .clickable { expanded = !expanded }
                 .padding(horizontal = 20.dp, vertical = 12.dp),
         ) {
             Text(
@@ -534,15 +498,42 @@ fun SettingsCategory(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        AnimatedVisibility(
-            visible = expanded,
-            enter = expandVertically(tween(220, easing = FastOutSlowInEasing), Alignment.Top) +
-                fadeIn(tween(160, easing = FastOutSlowInEasing)),
-            exit = shrinkVertically(tween(180, easing = FastOutSlowInEasing), Alignment.Top) +
-                fadeOut(tween(120, easing = FastOutSlowInEasing)),
-        ) {
-            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) { content() }
-        }
+    }
+}
+
+/** A plain grouped card used on category detail screens, matching the reference's quiet surfaces. */
+@Composable
+fun SettingsPlainCard(
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(vertical = 4.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val theme = settingsColors
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier.fillMaxWidth().clip(shape)
+            .background(Brush.verticalGradient(listOf(theme.cardTop, theme.cardBottom)))
+            .border(1.dp, theme.hairline, shape)
+            .padding(contentPadding),
+        content = content,
+    )
+}
+
+/** A detail-screen section title and its plain card. */
+@Composable
+fun SettingsDetailGroup(
+    title: String,
+    accent: Color,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            title,
+            style = ClearType.Caption.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+            color = accent,
+            modifier = Modifier.padding(start = 18.dp, bottom = 8.dp),
+        )
+        SettingsPlainCard { content() }
     }
 }
 
