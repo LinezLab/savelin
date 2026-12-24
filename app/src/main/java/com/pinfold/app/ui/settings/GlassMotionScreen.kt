@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,9 +43,13 @@ import com.pinfold.app.ui.glass.GlassSettings
 import com.pinfold.app.ui.glass.GlassSheet
 import com.pinfold.app.ui.glass.GlassStyle
 import com.pinfold.app.ui.glass.InteractionSettings
+import com.pinfold.app.ui.glass.LocalBackdrop
 import com.pinfold.app.ui.glass.MotionSettings
 import com.pinfold.app.ui.glass.MotionStyle
 import com.pinfold.app.ui.glass.glass
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.pinfold.app.ui.glass.theme.Candy
 import com.pinfold.app.ui.glass.theme.clear
 import com.pinfold.app.ui.home.HomeViewModel
@@ -317,68 +322,79 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
 private fun GlassLivePreview(glass: GlassStyle, adaptive: Boolean, modifier: Modifier = Modifier) {
     val panelShape = RoundedCornerShape(24.dp)
     val ink = Color.White
+    // The preview must refract its own pattern, never the app behind the settings card: capture the
+    // patterned layer locally and hand that backdrop to the glass children.
+    val below = LocalBackdrop.current
+    val layer = rememberLayerBackdrop()
+    val combined = rememberCombinedBackdrop(below, layer)
     Box(
-        modifier.fillMaxWidth().height(232.dp).clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(Candy.Bubblegum, Candy.Sky, Candy.Mint, Candy.Lemon))),
+        modifier.fillMaxWidth().height(232.dp).clip(RoundedCornerShape(22.dp)),
     ) {
-        Canvas(Modifier.matchParentSize()) {
-            drawCircle(Candy.Lemon.copy(alpha = 0.85f), size.minDimension * 0.36f, Offset(size.width * 0.16f, size.height * 0.18f))
-            drawCircle(Candy.Sky.copy(alpha = 0.70f), size.minDimension * 0.30f, Offset(size.width * 0.86f, size.height * 0.26f))
-            drawCircle(Candy.Bubblegum.copy(alpha = 0.80f), size.minDimension * 0.30f, Offset(size.width * 0.22f, size.height * 0.88f))
-            drawCircle(Candy.Mint.copy(alpha = 0.80f), size.minDimension * 0.32f, Offset(size.width * 0.82f, size.height * 0.86f))
-            val stripe = 9.dp.toPx()
-            var x = -size.height
-            while (x < size.width) {
-                drawLine(
-                    Color.White.copy(alpha = 0.16f),
-                    Offset(x, 0f),
-                    Offset(x + size.height, size.height),
-                    strokeWidth = stripe,
-                )
-                x += stripe * 3
+        Box(
+            Modifier.matchParentSize().layerBackdrop(layer)
+                .background(Brush.linearGradient(listOf(Candy.Bubblegum, Candy.Sky, Candy.Mint, Candy.Lemon))),
+        ) {
+            Canvas(Modifier.matchParentSize()) {
+                drawCircle(Candy.Lemon.copy(alpha = 0.85f), size.minDimension * 0.36f, Offset(size.width * 0.16f, size.height * 0.18f))
+                drawCircle(Candy.Sky.copy(alpha = 0.70f), size.minDimension * 0.30f, Offset(size.width * 0.86f, size.height * 0.26f))
+                drawCircle(Candy.Bubblegum.copy(alpha = 0.80f), size.minDimension * 0.30f, Offset(size.width * 0.22f, size.height * 0.88f))
+                drawCircle(Candy.Mint.copy(alpha = 0.80f), size.minDimension * 0.32f, Offset(size.width * 0.82f, size.height * 0.86f))
+                val stripe = 9.dp.toPx()
+                var x = -size.height
+                while (x < size.width) {
+                    drawLine(
+                        Color.White.copy(alpha = 0.16f),
+                        Offset(x, 0f),
+                        Offset(x + size.height, size.height),
+                        strokeWidth = stripe,
+                    )
+                    x += stripe * 3
+                }
             }
+            Text(
+                "Sonil",
+                Modifier.align(Alignment.TopStart).padding(16.dp),
+                style = MaterialTheme.typography.headlineMedium,
+                color = ink.copy(alpha = 0.92f),
+            )
         }
-        Text(
-            "Sonil",
-            Modifier.align(Alignment.TopStart).padding(16.dp),
-            style = MaterialTheme.typography.headlineMedium,
-            color = ink.copy(alpha = 0.92f),
-        )
-        Column(
-            Modifier.align(Alignment.Center)
-                .padding(horizontal = 26.dp, vertical = 30.dp)
-                .fillMaxWidth()
-                .glass(
-                    shape = panelShape,
-                    wash = clear.glass,
-                    blur = 8.dp,
-                    lensHeight = 16.dp,
-                    lensAmount = 24.dp,
-                    styleOverride = glass,
-                    luminanceValue = if (adaptive) PreviewLuminance else null,
-                )
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            Text("Glass preview", style = MaterialTheme.typography.titleMedium, color = ink)
-            Text("A real surface, updated as you tune.", style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.82f))
-        }
-        Row(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)
-                .glass(
-                    shape = RoundedCornerShape(50),
-                    wash = clear.glass,
-                    blur = 8.dp,
-                    lensHeight = 16.dp,
-                    lensAmount = 24.dp,
-                    styleOverride = glass,
-                    luminanceValue = if (adaptive) PreviewLuminance else null,
-                )
-                .padding(horizontal = 20.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        ) {
-            Text("Tap the glass", style = MaterialTheme.typography.labelLarge, color = ink)
+        CompositionLocalProvider(LocalBackdrop provides combined) {
+            Column(
+                Modifier.align(Alignment.Center)
+                    .padding(horizontal = 26.dp, vertical = 30.dp)
+                    .fillMaxWidth()
+                    .glass(
+                        shape = panelShape,
+                        wash = clear.glass,
+                        blur = 8.dp,
+                        lensHeight = 16.dp,
+                        lensAmount = 24.dp,
+                        styleOverride = glass,
+                        luminanceValue = if (adaptive) PreviewLuminance else null,
+                    )
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text("Glass preview", style = MaterialTheme.typography.titleMedium, color = ink)
+                Text("A real surface, updated as you tune.", style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.82f))
+            }
+            Row(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)
+                    .glass(
+                        shape = RoundedCornerShape(50),
+                        wash = clear.glass,
+                        blur = 8.dp,
+                        lensHeight = 16.dp,
+                        lensAmount = 24.dp,
+                        styleOverride = glass,
+                        luminanceValue = if (adaptive) PreviewLuminance else null,
+                    )
+                    .padding(horizontal = 20.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            ) {
+                Text("Tap the glass", style = MaterialTheme.typography.labelLarge, color = ink)
+            }
         }
         previewFallbackLabel(glass)?.let { label ->
             Text(
@@ -392,7 +408,6 @@ private fun GlassLivePreview(glass: GlassStyle, adaptive: Boolean, modifier: Mod
         }
     }
 }
-
 /** What this device cannot draw, said plainly instead of silently dropping the effect. */
 private fun previewFallbackLabel(style: GlassStyle): String? {
     val wantsLens = (style.refractionHeight > 0f && style.refractionAmount > 0f) ||
