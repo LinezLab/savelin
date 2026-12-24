@@ -263,3 +263,299 @@ fun SettingsProfileCard(name: String, subtitle: String, onClick: () -> Unit) {
         }
     }
 }
+
+/** A bold neon promo band with a pill action on the right. */
+@Composable
+fun SettingsPromoBanner(title: String, body: String, action: String, onClick: () -> Unit) {
+    val theme = settingsColors
+    NeonSurface(accent = Candy.Grape, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            AppIcons.Icon(AppIcons.Selected, null, tint = theme.bannerInk, size = 22.dp)
+            Column(Modifier.weight(1f)) {
+                Text(title, style = ClearType.BodyStrong, color = theme.bannerInk, maxLines = 1)
+                Spacer(Modifier.height(2.dp))
+                Text(body, style = ClearType.Caption, color = theme.bannerInkSoft, maxLines = 3)
+            }
+            Box(
+                Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f))
+                    .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    action,
+                    style = ClearType.Caption.copy(fontWeight = FontWeight.SemiBold),
+                    color = theme.bannerInk,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** One card of grouped rows. */
+@Composable
+fun SettingsCard(
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+    verticalArrangement: Arrangement.Vertical? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    NeonSurface(accent = settingsColors.rimMid, modifier = modifier, contentPadding = contentPadding) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = verticalArrangement ?: Arrangement.Top) { content() }
+    }
+}
+
+/** A section header with a body below it. */
+@Composable
+fun SettingsSection(header: String, content: @Composable () -> Unit) {
+    SettingsSectionHeader(header)
+    content()
+}
+
+/** A hairline between two rows of the same card. */
+@Composable
+fun SettingsDivider() {
+    Box(Modifier.padding(start = 52.dp, end = 14.dp)) { FadingHairline() }
+}
+
+/** A plain section header above a card group. */
+@Composable
+fun SettingsSectionHeader(text: String) {
+    Text(
+        text.uppercase(),
+        style = ClearType.Caption.copy(letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium),
+        color = settingsColors.inkSoft,
+        modifier = Modifier.padding(start = 18.dp, top = 4.dp, bottom = 2.dp),
+    )
+}
+
+/** A collapsible category: one neon card, folded by default, timed slide (never a spring). */
+@Composable
+fun SettingsCategory(
+    title: String,
+    subtitle: String? = null,
+    accent: Color = Candy.Grape,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val theme = settingsColors
+    NeonSurface(accent = accent, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = ClearType.BodyStrong, color = theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (subtitle != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        subtitle,
+                        style = ClearType.Caption,
+                        color = theme.inkSoft,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            AppIcons.Icon(
+                AppIcons.Expand,
+                if (expanded) "Collapse $title" else "Expand $title",
+                modifier = Modifier.rotate(if (expanded) 180f else 0f),
+                tint = theme.inkSoft,
+                size = 18.dp,
+            )
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(tween(220, easing = FastOutSlowInEasing), Alignment.Top) +
+                fadeIn(tween(160, easing = FastOutSlowInEasing)),
+            exit = shrinkVertically(tween(180, easing = FastOutSlowInEasing), Alignment.Top) +
+                fadeOut(tween(120, easing = FastOutSlowInEasing)),
+        ) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(theme.wellTop, theme.wellBottom)))
+                    .padding(vertical = 4.dp),
+            ) { content() }
+        }
+    }
+}
+
+/** A row: glowing icon tile, title, optional subtitle, trailing slot. */
+@Composable
+fun SettingsRow(
+    icon: Int,
+    tileColor: Color,
+    title: String,
+    subtitle: String? = null,
+    trailing: @Composable () -> Unit = { Chevron() },
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit = {},
+) {
+    val theme = settingsColors
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 54.dp)
+            .pressable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 16.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        GlowTile(icon, tileColor, size = 32.dp, glyph = 18.dp)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = ClearType.BodyStrong, color = theme.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (subtitle != null) {
+                Text(subtitle, style = ClearType.Caption, color = theme.inkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        trailing()
+    }
+}
+
+/** A row that opens a bottom sheet with every option and a check on the current one. */
+@Composable
+fun SettingsChoiceRow(
+    icon: Int,
+    tileColor: Color,
+    title: String,
+    subtitle: String,
+    options: List<String>,
+    onSelect: (String) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    SettingsRow(
+        icon = icon,
+        tileColor = tileColor,
+        title = title,
+        subtitle = displayOption(subtitle),
+        onClick = { open = true },
+    )
+    if (open) {
+        GlassSheet(title = title, onDismiss = { open = false }, dismiss = "Close") {
+            options.forEach { option ->
+                SheetChoiceRow(
+                    label = displayOption(option),
+                    selected = option == subtitle,
+                    onClick = { onSelect(option); open = false },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun Chevron() {
+    AppIcons.Icon(AppIcons.Chevron, null, tint = settingsColors.inkSoft, size = 18.dp)
+}
+
+/** The green iOS-style switch. */
+@Composable
+fun GlassSwitch(
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    accent: Color = settingsColors.green,
+    enabled: Boolean = true,
+) {
+    SettingsSwitch(checked = checked, onChange = onChange, enabled = enabled)
+}
+
+@Composable
+internal fun SettingsSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
+    val theme = settingsColors
+    val track = if (checked) theme.green else theme.ink.copy(alpha = 0.16f)
+    Box(
+        Modifier.size(width = 52.dp, height = 31.dp).clip(RoundedCornerShape(50)).background(track)
+            .alpha(if (enabled) 1f else 0.45f)
+            .clickable(enabled = enabled) { if (enabled) onChange(!checked) }
+            .padding(2.dp),
+        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
+        Box(
+            Modifier.size(27.dp).clip(CircleShape).background(Color.White)
+                .border(0.5.dp, Color.Black.copy(alpha = 0.06f), CircleShape),
+        )
+    }
+}
+
+/** A row whose trailing value is plain text. */
+@Composable
+fun SettingsValueRow(icon: Int, title: String, value: String) {
+    SettingsRow(icon = icon, tileColor = Candy.Sky, title = title, trailing = {
+        Text(value, style = ClearType.Caption, color = settingsColors.inkSoft, maxLines = 1)
+    })
+}
+
+@Composable
+fun ChoiceTile(
+    label: String,
+    selected: Boolean,
+    preview: @Composable () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val theme = settingsColors
+    Column(
+        modifier.width(116.dp).heightIn(min = 134.dp)
+            .clip(NeonShape)
+            .background(theme.cardBottom)
+            .border(1.dp, if (selected) theme.rimMid else theme.hairline, NeonShape)
+            .pressable(onClick = onClick)
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(Modifier.height(82.dp).fillMaxWidth()) { preview() }
+        Spacer(Modifier.size(6.dp))
+        Text(
+            label,
+            style = ClearType.Caption.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal),
+            color = theme.ink,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (selected) AppIcons.Icon(AppIcons.Selected, "Selected", tint = theme.ink, size = 16.dp)
+    }
+}
+
+@Composable
+fun ExpandableRow(title: String, icon: Int, expanded: Boolean, onToggle: () -> Unit) {
+    SettingsRow(icon = icon, tileColor = Candy.Grape, title = title, onClick = onToggle, trailing = {
+        AppIcons.Icon(
+            AppIcons.Expand,
+            if (expanded) "Collapse $title" else "Expand $title",
+            modifier = Modifier.rotate(if (expanded) 180f else 0f),
+            tint = settingsColors.inkSoft,
+            size = 18.dp,
+        )
+    })
+}
+
+/** Two decimals at most, trailing zeros trimmed. */
+internal fun formatSliderValue(value: Float): String =
+    String.format(java.util.Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
+
+@Composable
+fun FineSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    enabled: Boolean = true,
+    onChange: (Float) -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).alpha(if (enabled) 1f else 0.45f),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("$label: ${formatSliderValue(value)}", style = ClearType.Caption, color = settingsColors.ink)
+        com.pinfold.app.ui.glass.GlassSlider(
+            value = value.coerceIn(range),
+            onChange = onChange,
+            range = range,
+            modifier = Modifier.fillMaxWidth(),
+            accent = settingsColors.ink,
+            enabled = enabled,
+        )
+    }
+}
