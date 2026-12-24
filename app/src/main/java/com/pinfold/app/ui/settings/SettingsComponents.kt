@@ -128,7 +128,7 @@ private fun GlowCard(
                     colors = glowStops.map { it.second },
                     colorStops = glowStops.map { it.first },
                 )
-                val glow = Brush(ShaderBrush(shader))
+                val glow: Brush = ShaderBrush(shader)
                 onDrawBehind { drawRect(glow) }
             }
             .border(1.dp, rim, shape)
