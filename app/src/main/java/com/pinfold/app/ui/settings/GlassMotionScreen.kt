@@ -330,10 +330,11 @@ private fun GlassLivePreview(glass: GlassStyle, adaptive: Boolean, modifier: Mod
     Box(
         modifier.fillMaxWidth().height(232.dp).clip(RoundedCornerShape(22.dp)),
     ) {
-        Box(
-            Modifier.matchParentSize().layerBackdrop(layer)
-                .background(Brush.linearGradient(listOf(Candy.Bubblegum, Candy.Sky, Candy.Mint, Candy.Lemon))),
-        ) {
+        Box(Modifier.matchParentSize().layerBackdrop(layer)) {
+            Box(
+                Modifier.matchParentSize()
+                    .background(Brush.linearGradient(listOf(Candy.Bubblegum, Candy.Sky, Candy.Mint, Candy.Lemon))),
+            )
             Canvas(Modifier.matchParentSize()) {
                 drawCircle(Candy.Lemon.copy(alpha = 0.85f), size.minDimension * 0.36f, Offset(size.width * 0.16f, size.height * 0.18f))
                 drawCircle(Candy.Sky.copy(alpha = 0.70f), size.minDimension * 0.30f, Offset(size.width * 0.86f, size.height * 0.26f))
