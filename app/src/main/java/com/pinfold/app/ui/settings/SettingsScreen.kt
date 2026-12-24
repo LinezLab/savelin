@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -130,10 +132,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
             categoryIcon = AppIcons.Appearance,
         ) {
             SettingsCard {
+                SettingsGroupHeader("General", CategoryAccent.Appearance)
                 SettingsChoiceRow(AppIcons.Appearance, Candy.Grape, "Theme", settings.themeMode, listOf("AUTO", "LIGHT", "DARK")) { viewModel.setSetting("themeMode", it) }
                 SettingsDivider()
                 SettingsChoiceRow(AppIcons.Language, Candy.Sky, "App language", settings.language, listOf("System", "English")) { viewModel.setSetting("language", it) }
-                SettingsDivider()
+
+                SettingsGroupHeader("Cards", CategoryAccent.Appearance)
                 SettingsChoiceRow(AppIcons.Filter, Candy.Grape, "Columns", settings.cardColumns.toString(), (1..4).map { it.toString() }) { viewModel.setCardColumns(it.toInt()) }
                 SettingsDivider()
                 SettingsChoiceRow(AppIcons.Compact, Candy.Bubblegum, "Card caption", settings.cardCaptionStyle, listOf("BELOW", "GLASS_STRIP", "IMAGE_ONLY")) { viewModel.setCardCaptionStyle(it) }
@@ -141,7 +145,8 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
                 SettingsRow(AppIcons.Hide, Candy.Grape, "Hide icons and title on posters", trailing = {
                     GlassSwitch(settings.hidePosterBranding, onChange = { viewModel.setSetting("hidePosterBranding", it) })
                 })
-                SettingsDivider()
+
+                SettingsGroupHeader("Effects", CategoryAccent.Appearance)
                 SettingsRow(AppIcons.Appearance, Candy.Bubblegum, "Artwork background", trailing = {
                     GlassSwitch(settings.detailAmbientBackground, onChange = { viewModel.setSetting("detailAmbientBackground", it) })
                 })
@@ -149,6 +154,7 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
                 SettingsRow(AppIcons.Appearance, Candy.Lemon, "Shimmer effects", trailing = {
                     GlassSwitch(settings.shimmerEnabled, onChange = { viewModel.setSetting("shimmerEnabled", it) })
                 })
+                Spacer(Modifier.height(6.dp))
             }
         }
 

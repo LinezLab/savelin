@@ -104,8 +104,18 @@ private fun GlowCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val theme = settingsColors
-    val body = remember(theme.cardTop, theme.cardBottom) {
-        Brush.verticalGradient(listOf(theme.cardTop, theme.cardBottom))
+    // Each category owns its colour: the accent washes the top of the card and settles into the
+    // theme body below, so the stack reads as a colour-coded column like the reference.
+    val body = remember(theme.cardTop, theme.cardBottom, accent) {
+        val topWash = if (theme.dark) 0.56f else 0.24f
+        val bottomWash = if (theme.dark) 0.18f else 0.08f
+        Brush.verticalGradient(
+            listOf(
+                lerpColor(theme.cardTop, accent, topWash),
+                lerpColor(theme.cardBottom, accent, bottomWash),
+                theme.cardBottom,
+            ),
+        )
     }
     // Stops for the seam glow. The core is a hot, near-white version of the accent so the light
     // reads as a lamp behind the hairline, exactly like the reference cards.
@@ -450,6 +460,23 @@ fun SettingsSectionHeader(text: String) {
     )
 }
 
+/** A colour-coded group header used inside a category, like General / Cards / Effects. */
+@Composable
+fun SettingsGroupHeader(text: String, accent: Color) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 18.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.size(5.dp).clip(CircleShape).background(accent))
+        Text(
+            text.uppercase(),
+            style = ClearType.Caption.copy(letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold),
+            color = accent,
+        )
+    }
+}
+
 /**
  * A collapsible category: one card, folded by default, timed slide (never a spring).
  *
@@ -472,26 +499,25 @@ fun SettingsCategory(
         label = "categoryBadgeSize",
     )
     GlowCard(accent = accent, modifier = Modifier.fillMaxWidth()) {
-        // Badge on top, title under it, both flush to the leading edge. The block is exactly one
-        // seam height tall, so the glow can never drift as the card opens.
-        Column(
+        // Title on the leading edge, badge on the trailing edge, both on one line. The block stays
+        // exactly one seam height tall so the glow never drifts as the card opens.
+        Row(
             Modifier.fillMaxWidth().height(CardSeamY)
                 .clickable { expanded = !expanded }
                 .padding(horizontal = 20.dp),
-            horizontalAlignment = Alignment.Start,
-            verticalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            GlowTile(categoryIcon, accent, size = badge, glyph = badge * 0.52f)
-            Spacer(Modifier.height(8.dp))
             Text(
                 title,
-                style = ClearType.Title.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                style = ClearType.Title.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold),
                 color = theme.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.weight(1f),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Start,
             )
+            GlowTile(categoryIcon, accent, size = badge, glyph = badge * 0.52f)
         }
         FadingHairline()
         Box(
