@@ -102,11 +102,13 @@ input, textarea, select { font: inherit; color: inherit; }
 .status { color: var(--ink-soft); font-size: 12px; white-space: nowrap; padding-left: 8px; }
 
 /* ---------- library ---------- */
-/* A row-major grid: items fill each row left to right, in the same order as the phone list,
-   instead of CSS columns that pour the list down one column before starting the next. */
-.masonry {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 10px; align-items: start; padding: 12px 20px 40px;
+/* The masonry track is packed by Grid.tsx: tiles keep their images' natural heights, items are
+   placed in bookmark order, and each next tile fills the shortest column so no gaps are left. */
+.masonry { padding: 12px 20px 40px; }
+.masonry-track { position: relative; }
+.masonry-track .tile {
+  position: absolute; top: 0; left: 0;
+  transition: transform 180ms ease;
 }
 .tile {
   position: relative; border-radius: var(--radius);
@@ -172,7 +174,7 @@ input, textarea, select { font: inherit; color: inherit; }
 .btn:disabled { opacity: 0.5; }
 
 @media (max-width: 640px) {
-  .masonry { grid-template-columns: repeat(2, 1fr); padding: 10px 12px 32px; }
+  .masonry { padding: 10px 12px 32px; }
   .topbar { padding: 10px 12px 0; }
   .topbar-row { flex-wrap: wrap; }
   .search-field { order: 3; flex: 1 1 100%; margin-inline: 0; }

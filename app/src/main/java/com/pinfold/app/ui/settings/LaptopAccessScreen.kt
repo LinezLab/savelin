@@ -36,7 +36,7 @@ fun LaptopAccessScreen(viewModel: HomeViewModel) {
     val lastError by LaptopAccessState.lastError.collectAsState()
     val settings by viewModel.settings.collectAsState()
 
-    SettingsScaffold("Laptop access", onBack = viewModel::closeSettingsPage) {
+    SettingsScaffold("Desktop access", onBack = viewModel::closeSettingsPage) {
         SettingsSection("CONNECTION") {
             SettingsCard {
                 SettingsRow(AppIcons.Open, Candy.Mint, "Server", if (running) "Running" else "Off", trailing = {
@@ -49,7 +49,7 @@ fun LaptopAccessScreen(viewModel: HomeViewModel) {
                     Text("Could not start: $lastError", color = Candy.Tomato)
                 }
                 if (running) {
-                    Text("Open on your laptop:", color = clear.onGlassSoft)
+                    Text("Open on your desktop:", color = clear.onGlassSoft)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                         addresses.forEach { address ->
                             GlassPill(onClick = { copyToClipboard(context, address) }, label = "Copy address") {

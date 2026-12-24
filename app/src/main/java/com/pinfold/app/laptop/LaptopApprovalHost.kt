@@ -68,7 +68,7 @@ private fun launchDeviceUnlock(context: Context, onResult: (Boolean) -> Unit) {
         },
     )
     val info = BiometricPrompt.PromptInfo.Builder()
-        .setTitle("Approve laptop access")
+        .setTitle("Approve desktop access")
         .setSubtitle("Confirm it is you to allow this browser")
         .setAllowedAuthenticators(
             BiometricManager.Authenticators.BIOMETRIC_WEAK or

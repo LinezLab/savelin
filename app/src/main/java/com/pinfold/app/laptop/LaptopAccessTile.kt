@@ -11,7 +11,7 @@ class LaptopAccessTile : TileService() {
         super.onStartListening()
         qsTile?.let { tile ->
             tile.state = if (LaptopAccessState.running.value) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-            tile.label = "Laptop access"
+            tile.label = "Desktop access"
             tile.updateTile()
         }
     }

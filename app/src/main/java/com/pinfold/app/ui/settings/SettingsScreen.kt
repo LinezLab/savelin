@@ -225,7 +225,7 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
             SettingsDivider()
             SettingsRow(AppIcons.Import, Candy.Mint, "Import") { importLauncher.launch("application/zip") }
             SettingsDivider()
-            SettingsRow(AppIcons.Open, Candy.Tangerine, "Laptop access", "Serve your library over the local network") { viewModel.openLaptopAccess() }
+            SettingsRow(AppIcons.Open, Candy.Tangerine, "Desktop access", "Open your library in a desktop browser") { viewModel.openLaptopAccess() }
             if (backupMessage.isNotBlank()) {
                 SettingsDivider()
                 SettingsRow(AppIcons.Info, Candy.Mint, "Last import", backupMessage, trailing = {})

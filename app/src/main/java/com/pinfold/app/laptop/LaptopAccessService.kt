@@ -171,7 +171,7 @@ class LaptopAccessService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Laptop access", NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(CHANNEL, "Desktop access", NotificationManager.IMPORTANCE_LOW)
             )
         }
     }
@@ -186,7 +186,7 @@ class LaptopAccessService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_savelin)
-            .setContentTitle("Laptop access is on")
+            .setContentTitle("Desktop access is on")
             .setContentText("$status · ${LaptopAccessState.addresses.value.firstOrNull().orEmpty()}")
             .setContentIntent(open)
             .addAction(android.R.drawable.ic_delete, "Stop", stop)
