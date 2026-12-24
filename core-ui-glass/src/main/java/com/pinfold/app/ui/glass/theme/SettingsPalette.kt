@@ -5,14 +5,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 
-/** The neutral page grey and card white of the profile-style Settings screen. */
-private val SettingsDarkPage = Color(0xFF0B0B0C)
-private val SettingsLightPage = Color(0xFFF2F2F4)
-private val SettingsDarkCard = Color(0xFF1C1C1E)
-private val SettingsLightCard = Color(0xFFFFFFFF)
+/** The near-black dot-matrix page and glossy neon card of the profile-style Settings screen. */
+private val SettingsDarkPage = Color(0xFF08080C)
+private val SettingsLightPage = Color(0xFFF4F5F9)
+private val SettingsDarkCardTop = Color(0xFF191E36)
+private val SettingsDarkCardBottom = Color(0xFF0E1120)
+private val SettingsLightCardTop = Color(0xFFFFFFFF)
+private val SettingsLightCardBottom = Color(0xFFF7F8FC)
+private val SettingsDarkWellTop = Color(0xFF151A2E)
+private val SettingsDarkWellBottom = Color(0xFF0F1324)
+private val SettingsLightWellTop = Color(0xFFEDF0F8)
+private val SettingsLightWellBottom = Color(0xFFE8ECF6)
 private val SettingsDarkInk = Color(0xFFF5F5F7)
 private val SettingsLightInk = Color(0xFF0A0A0B)
-private val SettingsDarkBanner = Color(0xFF2C2C2E)
 private val SettingsLightBanner = Color(0xFF1C1C1E)
 private val SettingsGreen = Color(0xFF34C759)
 
@@ -32,32 +37,59 @@ data class SettingsColors(
     val bannerInk: Color,
     val bannerInkSoft: Color,
     val green: Color,
+    val pageDot: Color,
+    val cardTop: Color,
+    val cardBottom: Color,
+    val wellTop: Color,
+    val wellBottom: Color,
+    val rimStart: Color,
+    val rimMid: Color,
+    val rimEnd: Color,
+    val glowAlpha: Float,
 )
 
 val LightSettingsColors = SettingsColors(
     dark = false,
     page = SettingsLightPage,
-    card = SettingsLightCard,
+    card = SettingsLightCardBottom,
     ink = SettingsLightInk,
-    inkSoft = SettingsLightInk.copy(alpha = 0.55f),
+    inkSoft = SettingsLightInk.copy(alpha = 0.56f),
     hairline = SettingsLightInk.copy(alpha = 0.08f),
     banner = SettingsLightBanner,
     bannerInk = Color(0xFFFFFFFF),
     bannerInkSoft = Color(0xFFFFFFFF).copy(alpha = 0.66f),
     green = SettingsGreen,
+    pageDot = Color.Black.copy(alpha = 0.05f),
+    cardTop = SettingsLightCardTop,
+    cardBottom = SettingsLightCardBottom,
+    wellTop = SettingsLightWellTop,
+    wellBottom = SettingsLightWellBottom,
+    rimStart = Color(0xFFB9A8FF),
+    rimMid = Color(0xFF9DB8FF),
+    rimEnd = Color(0xFF9BE3F5),
+    glowAlpha = 0.14f,
 )
 
 val DarkSettingsColors = SettingsColors(
     dark = true,
     page = SettingsDarkPage,
-    card = SettingsDarkCard,
+    card = SettingsDarkCardBottom,
     ink = SettingsDarkInk,
-    inkSoft = SettingsDarkInk.copy(alpha = 0.55f),
+    inkSoft = SettingsDarkInk.copy(alpha = 0.66f),
     hairline = SettingsDarkInk.copy(alpha = 0.10f),
-    banner = SettingsDarkBanner,
+    banner = SettingsDarkCardTop,
     bannerInk = Color(0xFFFFFFFF),
     bannerInkSoft = Color(0xFFFFFFFF).copy(alpha = 0.62f),
     green = SettingsGreen,
+    pageDot = Color.White.copy(alpha = 0.05f),
+    cardTop = SettingsDarkCardTop,
+    cardBottom = SettingsDarkCardBottom,
+    wellTop = SettingsDarkWellTop,
+    wellBottom = SettingsDarkWellBottom,
+    rimStart = Color(0xFF7B5CFF),
+    rimMid = Color(0xFF3D7BFF),
+    rimEnd = Color(0xFF35E0FF),
+    glowAlpha = 0.35f,
 )
 
 val LocalSettingsColors = androidx.compose.runtime.staticCompositionLocalOf { LightSettingsColors }
@@ -87,18 +119,18 @@ fun SettingsPaletteScope(content: @Composable () -> Unit) {
         onGlassSoft = theme.inkSoft,
         inkFaint = theme.ink.copy(alpha = 0.38f),
         line = theme.hairline,
-        glass = theme.card,
+        glass = theme.cardTop,
         rim = theme.hairline,
-        frost = theme.card,
+        frost = theme.cardBottom,
         desk = theme.page,
-        capsule = theme.card,
+        capsule = theme.cardBottom,
     )
     val scheme = MaterialTheme.colorScheme.copy(
         background = theme.page,
         onBackground = theme.ink,
-        surface = theme.card,
+        surface = theme.cardBottom,
         onSurface = theme.ink,
-        surfaceVariant = theme.card,
+        surfaceVariant = theme.cardTop,
         secondary = theme.ink,
         primary = theme.green,
         onPrimary = Color.White,
