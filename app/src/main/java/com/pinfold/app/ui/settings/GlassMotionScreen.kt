@@ -2,17 +2,16 @@ package com.pinfold.app.ui.settings
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,13 +30,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.pinfold.app.ui.components.AppIcons
 import com.pinfold.app.ui.components.GlassDropdown
-import com.pinfold.app.ui.components.iosHorizontalScroll
 import com.pinfold.app.ui.glass.GlassPillButton
 import com.pinfold.app.ui.glass.GlassSettings
 import com.pinfold.app.ui.glass.GlassSheet
@@ -47,6 +44,7 @@ import com.pinfold.app.ui.glass.LocalBackdrop
 import com.pinfold.app.ui.glass.LocalTouchHold
 import com.pinfold.app.ui.glass.MotionSettings
 import com.pinfold.app.ui.glass.MotionStyle
+import com.pinfold.app.ui.glass.SpringMotion
 import com.pinfold.app.ui.glass.TouchHoldStyle
 import com.pinfold.app.ui.glass.glass
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -56,10 +54,7 @@ import com.pinfold.app.ui.glass.theme.Candy
 import com.pinfold.app.ui.glass.theme.clear
 import com.pinfold.app.ui.home.HomeViewModel
 import kotlinx.coroutines.delay
-import kotlin.math.cos
-import kotlin.math.exp
-import kotlin.math.max
-import kotlin.math.min
+import kotlinx.coroutines.launch
 
 /** The luminance the preview reports: the bright pattern behind the panel. */
 private const val PreviewLuminance = 0.62f
@@ -207,9 +202,9 @@ fun GlassMotionScreen(viewModel: HomeViewModel) {
                         },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     )
-                    MotionCarousel(
-                        selected = motion,
-                        onSelect = { MotionSettings.update(context, it) },
+                    MotionLivePreview(
+                        glass = draftGlass,
+                        modifier = Modifier.padding(horizontal = 16.dp),
                     )
                     ExpandableRow(
                         title = "Fine tune glass spring",
@@ -463,54 +458,94 @@ private fun previewFallbackLabel(style: GlassStyle): String? {
     }
 }
 
+/**
+ * One always-live glass card showing the selected button spring: it swells under an imagined finger,
+ * springs back, and jiggles on release. It restarts when the motion is changed, so edits show at once.
+ */
 @Composable
-private fun MotionCarousel(selected: MotionStyle, onSelect: (MotionStyle) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).iosHorizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+private fun MotionLivePreview(
+    glass: GlassStyle,
+    modifier: Modifier = Modifier,
+) {
+    val motion = MotionSettings.style
+    val reduceMotion = MotionSettings.reduceMotion
+    val press = remember { Animatable(0f, 0.001f) }
+    val wobble = remember { Animatable(0f, 0.001f) }
+    val wobbleKick = 34f * motion.wobble.coerceIn(0f, 2.5f)
+
+    LaunchedEffect(motion, reduceMotion) {
+        press.snapTo(0f)
+        wobble.snapTo(0f)
+        if (reduceMotion) return@LaunchedEffect
+        while (true) {
+            press.animateTo(1f, SpringMotion.pressIn())
+            delay(220)
+            launch {
+                wobble.animateTo(0f, SpringMotion.wobble(), initialVelocity = wobbleKick)
+            }
+            press.animateTo(0f, SpringMotion.pressOut())
+            delay(1000)
+        }
+    }
+
+    val ink = Color.White
+    // Like the material card, the preview refracts its own pattern rather than the settings behind it.
+    val below = LocalBackdrop.current
+    val layer = rememberLayerBackdrop()
+    val combined = rememberCombinedBackdrop(below, layer)
+    Box(
+        modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(22.dp)),
     ) {
-        MotionStyle.Presets.forEach { preset ->
-            ChoiceTile(
-                label = preset.label,
-                selected = selected == preset,
-                onClick = { onSelect(preset) },
-                preview = { SpringCurvePreview(preset) },
+        Box(Modifier.matchParentSize().layerBackdrop(layer)) {
+            Box(
+                Modifier.matchParentSize()
+                    .background(Brush.linearGradient(listOf(Candy.Bubblegum, Candy.Sky, Candy.Mint, Candy.Lemon))),
             )
+            Canvas(Modifier.matchParentSize()) {
+                drawCircle(Candy.Lemon.copy(alpha = 0.85f), size.minDimension * 0.36f, Offset(size.width * 0.16f, size.height * 0.18f))
+                drawCircle(Candy.Sky.copy(alpha = 0.70f), size.minDimension * 0.30f, Offset(size.width * 0.86f, size.height * 0.26f))
+                drawCircle(Candy.Bubblegum.copy(alpha = 0.80f), size.minDimension * 0.30f, Offset(size.width * 0.22f, size.height * 0.88f))
+                drawCircle(Candy.Mint.copy(alpha = 0.80f), size.minDimension * 0.32f, Offset(size.width * 0.82f, size.height * 0.86f))
+                val stripe = 9.dp.toPx()
+                var x = -size.height
+                while (x < size.width) {
+                    drawLine(
+                        Color.White.copy(alpha = 0.16f),
+                        Offset(x, 0f),
+                        Offset(x + size.height, size.height),
+                        strokeWidth = stripe,
+                    )
+                    x += stripe * 3
+                }
+            }
         }
-    }
-}
-
-/** The motion tile draws the actual damped curve, scaled so its overshoot never leaves the tile. */
-@Composable
-private fun SpringCurvePreview(motion: MotionStyle) {
-    val ink = clear.onGlass
-    val samples = remember(motion) { springSamples(motion) }
-    Canvas(Modifier.fillMaxWidth().height(82.dp)) {
-        val low = min(samples.minOrNull() ?: 0f, 0f)
-        val high = max(samples.maxOrNull() ?: 1f, 1f)
-        val pad = (high - low) * 0.08f
-        val top = high + pad
-        val bottom = low - pad
-        val w = size.width
-        val h = size.height
-        fun yOf(v: Float): Float = h * ((top - v) / (top - bottom))
-        // The grey line marks the target the spring is settling toward.
-        drawLine(ink.copy(alpha = 0.25f), Offset(0f, yOf(1f)), Offset(w, yOf(1f)), strokeWidth = 1.dp.toPx())
-        val path = Path()
-        samples.forEachIndexed { i, value ->
-            val x = (i / (samples.lastIndex.coerceAtLeast(1)).toFloat()) * w
-            val y = yOf(value)
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        CompositionLocalProvider(LocalBackdrop provides combined) {
+            Text(
+                "Live button motion",
+                Modifier.align(Alignment.TopStart).padding(16.dp),
+                style = MaterialTheme.typography.titleMedium,
+                color = ink.copy(alpha = 0.92f),
+            )
+            Box(
+                Modifier.align(Alignment.Center)
+                    .graphicsLayer {
+                        if (size.width > 0f && size.height > 0f) {
+                            val scale = 1f + (4f.dp.toPx() * motion.press.coerceIn(0f, 2.5f) * press.value) / size.height
+                            val wobbleX = wobble.value * (2.5f.dp.toPx() / size.width).coerceAtMost(0.045f)
+                            val wobbleY = wobble.value * (2.5f.dp.toPx() / size.height).coerceAtMost(0.045f)
+                            scaleX = scale + wobbleX
+                            scaleY = scale - wobbleY
+                        }
+                    },
+            ) {
+                GlassPillButton(
+                    onClick = {},
+                    height = 48.dp,
+                    styleOverride = glass,
+                ) {
+                    Text("Press and release", style = MaterialTheme.typography.labelLarge, color = ink)
+                }
+            }
         }
-        drawPath(path, ink.copy(alpha = 0.9f), style = Stroke(width = 2.dp.toPx()))
-    }
-}
-
-/** Pure preview samples: the damped spring the old graph drew, kept separate so it can be checked. */
-internal fun springSamples(motion: MotionStyle, count: Int = 120): FloatArray {
-    val damping = 1f + (0.5f - motion.bounce) * 1.2f
-    return FloatArray(count + 1) { i ->
-        val t = (i / count.toFloat()) * 6f
-        1f - exp(-0.8f * damping * t) * cos(2.4f * t * motion.speed)
     }
 }
