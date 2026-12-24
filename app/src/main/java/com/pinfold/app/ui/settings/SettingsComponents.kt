@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RadialGradientShader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -127,7 +128,7 @@ private fun GlowCard(
                     colors = glowStops.map { it.second },
                     colorStops = glowStops.map { it.first },
                 )
-                val glow = Brush.radialGradient(shader)
+                val glow = Brush(ShaderBrush(shader))
                 onDrawBehind { drawRect(glow) }
             }
             .border(1.dp, rim, shape)
