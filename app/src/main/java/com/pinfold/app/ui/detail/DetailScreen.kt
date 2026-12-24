@@ -88,15 +88,15 @@ import com.pinfold.app.network.resolvers.FaviconHostPolicy
 import com.pinfold.app.ui.components.AppIcons
 import com.pinfold.app.ui.components.iosVerticalScroll
 import com.pinfold.app.ui.components.DiagnosticsToast
-import com.pinfold.app.ui.components.GlassMenuItem
-import com.pinfold.app.ui.components.GlassMenuOverlay
 import com.pinfold.app.ui.components.ReminderPickerDialog
 import com.pinfold.app.ui.components.SealedFile
 import com.pinfold.app.ui.components.shareText
 import com.pinfold.app.ui.glass.GlassCircle
 import com.pinfold.app.ui.glass.GlassHost
 import com.pinfold.app.ui.glass.GlassPill
+import com.pinfold.app.ui.glass.GlassSheet
 import com.pinfold.app.ui.glass.GlassTextField
+import com.pinfold.app.ui.glass.SheetRow
 import com.pinfold.app.ui.glass.SavelinGlassDialog
 import com.pinfold.app.ui.glass.theme.ClearType
 import com.pinfold.app.ui.glass.theme.clear
@@ -424,46 +424,59 @@ fun DetailScreen(
         }
 
         if (menuOpen) {
-            GlassMenuOverlay(
-                title = titleFor(bookmark),
+            GlassSheet(
                 onDismiss = { menuOpen = false },
-                ink = clear.hero,
-                items = listOf(
-                    GlassMenuItem(AppIcons.Edit, "Edit", onClick = {
-                        editTitle = bookmark.title
-                        editDescription = bookmark.description
-                        editNotes = bookmark.notes
-                        editOpen = true
-                    }),
-                    GlassMenuItem(AppIcons.Refetch, "Refresh", onClick = {
-                        viewModel.refreshNow(bookmark) { ok ->
-                            if (ok) {
-                                invalidateMesh(bookmark.id)
-                                refreshTick++
-                            } else {
-                                viewModel.refetch(bookmark)
-                            }
+                title = titleFor(bookmark),
+            ) {
+                SheetRow(label = "Edit", iconRes = AppIcons.Edit, onClick = {
+                    menuOpen = false
+                    editTitle = bookmark.title
+                    editDescription = bookmark.description
+                    editNotes = bookmark.notes
+                    editOpen = true
+                })
+                SheetRow(label = "Refresh", iconRes = AppIcons.Refetch, onClick = {
+                    menuOpen = false
+                    viewModel.refreshNow(bookmark) { ok ->
+                        if (ok) {
+                            invalidateMesh(bookmark.id)
+                            refreshTick++
+                        } else {
+                            viewModel.refetch(bookmark)
                         }
-                    }),
-                    GlassMenuItem(AppIcons.CustomImage, "Add custom image", onClick = { imagePicker.launch("image/*") }),
-                    GlassMenuItem(
-                        if (hasReminder) AppIcons.ReminderMuted else AppIcons.Reminder,
-                        if (hasReminder) "Clear reminder" else "Set reminder",
-                        onClick = {
-                            if (hasReminder) viewModel.clearReminder(bookmark)
-                            else reminderOpen = true
-                        },
-                    ),
-                    GlassMenuItem(AppIcons.Hide, if (bookmark.isPrivate) "Unmark private" else "Mark private", onClick = {
-                        viewModel.togglePrivate(bookmark)
+                    }
+                })
+                SheetRow(label = "Add custom image", iconRes = AppIcons.CustomImage, onClick = {
+                    menuOpen = false
+                    imagePicker.launch("image/*")
+                })
+                SheetRow(
+                    label = if (hasReminder) "Clear reminder" else "Set reminder",
+                    iconRes = if (hasReminder) AppIcons.ReminderMuted else AppIcons.Reminder,
+                    onClick = {
                         menuOpen = false
-                    }),
-                    GlassMenuItem(AppIcons.Delete, "Delete", destructive = true, onClick = {
+                        if (hasReminder) viewModel.clearReminder(bookmark) else reminderOpen = true
+                    },
+                )
+                SheetRow(
+                    label = if (bookmark.isPrivate) "Unmark private" else "Mark private",
+                    iconRes = AppIcons.Hide,
+                    onClick = {
+                        menuOpen = false
+                        viewModel.togglePrivate(bookmark)
+                    },
+                )
+                SheetRow(
+                    label = "Delete",
+                    iconRes = AppIcons.Delete,
+                    destructive = true,
+                    onClick = {
+                        menuOpen = false
                         viewModel.delete(bookmark)
                         onBack()
-                    }),
-                ),
-            )
+                    },
+                )
+            }
         }
 
         if (reminderOpen) {

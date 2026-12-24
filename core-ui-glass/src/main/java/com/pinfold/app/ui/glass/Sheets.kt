@@ -1,6 +1,7 @@
 package com.pinfold.app.ui.glass
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationVector1D
@@ -45,6 +46,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -271,6 +273,7 @@ fun SheetRow(
     label: String,
     onClick: () -> Unit,
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    @DrawableRes iconRes: Int? = null,
     value: String? = null,
     destructive: Boolean = false,
     selected: Boolean = false,
@@ -290,7 +293,9 @@ fun SheetRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (icon != null) {
+        if (iconRes != null) {
+            androidx.compose.material3.Icon(painterResource(iconRes), null, tint = tint, modifier = Modifier.size(20.dp))
+        } else if (icon != null) {
             androidx.compose.material3.Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
         }
         Text(
