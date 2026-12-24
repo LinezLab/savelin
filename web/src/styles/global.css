@@ -102,9 +102,14 @@ input, textarea, select { font: inherit; color: inherit; }
 .status { color: var(--ink-soft); font-size: 12px; white-space: nowrap; padding-left: 8px; }
 
 /* ---------- library ---------- */
-.masonry { columns: 4 200px; column-gap: 10px; padding: 12px 20px 40px; }
+/* A row-major grid: items fill each row left to right, in the same order as the phone list,
+   instead of CSS columns that pour the list down one column before starting the next. */
+.masonry {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px; align-items: start; padding: 12px 20px 40px;
+}
 .tile {
-  break-inside: avoid; position: relative; margin-bottom: 10px; border-radius: var(--radius);
+  position: relative; border-radius: var(--radius);
   overflow: hidden; cursor: pointer; background: var(--surface); outline: none;
 }
 .tile img { width: 100%; height: auto; display: block; }
@@ -167,7 +172,7 @@ input, textarea, select { font: inherit; color: inherit; }
 .btn:disabled { opacity: 0.5; }
 
 @media (max-width: 640px) {
-  .masonry { columns: 2 140px; padding: 10px 12px 32px; }
+  .masonry { grid-template-columns: repeat(2, 1fr); padding: 10px 12px 32px; }
   .topbar { padding: 10px 12px 0; }
   .topbar-row { flex-wrap: wrap; }
   .search-field { order: 3; flex: 1 1 100%; margin-inline: 0; }
