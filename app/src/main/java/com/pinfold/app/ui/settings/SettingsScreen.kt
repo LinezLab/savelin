@@ -54,6 +54,26 @@ import com.pinfold.app.ui.home.HomeViewModel
 import kotlin.math.roundToInt
 
 /**
+ * One accent per category, never repeated: the cards are read as a column, so each keeps its own hue
+ * and the glow behind it matches that hue.
+ */
+private object CategoryAccent {
+    // Violet family.
+    val Appearance = Color(0xFF8B6CF6)
+    // Green family.
+    val Interaction = Color(0xFF2FD4A8)
+    val Accessibility = Color(0xFF8BD450)
+    // Cool family: privacy and the data surfaces read as one blue group.
+    val Privacy = Color(0xFF3D7BFF)
+    val Data = Color(0xFF0A84FF)
+    val Drive = Color(0xFF32C8E0)
+    val About = Color(0xFF7DA2FF)
+    // Warm family.
+    val Preferences = Color(0xFFFFB020)
+    val Reminders = Color(0xFFFF7A18)
+}
+
+/**
  * Settings, laid out like a profile page: one grouped white card after another on a neutral page,
  * each row a label with a chevron, a value or a switch. Every pop-up it opens is a [GlassSheet], so
  * the whole screen shares one sheet vocabulary.
@@ -106,7 +126,7 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         SettingsCategory(
             "Appearance",
             "Theme, cards, background and effects",
-            accent = Candy.Grape,
+            accent = CategoryAccent.Appearance,
             categoryIcon = AppIcons.Appearance,
         ) {
             SettingsCard {
@@ -135,7 +155,7 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         SettingsCategory(
             "Interaction",
             "Haptics, glass and motion",
-            accent = Candy.Mint,
+            accent = CategoryAccent.Interaction,
             categoryIcon = AppIcons.Haptics,
         ) {
             SettingsCard {
@@ -150,7 +170,7 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         SettingsCategory(
             "Privacy",
             "Lock, private vault and offline control",
-            accent = Candy.Grape,
+            accent = CategoryAccent.Privacy,
             categoryIcon = AppIcons.Lock,
         ) {
             SettingsCard {
@@ -183,7 +203,7 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         SettingsCategory(
             "Preferences",
             "Previews and clipboard helpers",
-            accent = Candy.Mint,
+            accent = CategoryAccent.Preferences,
             categoryIcon = AppIcons.Refetch,
         ) {
             SettingsCard {
@@ -203,7 +223,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         }
         }
 
-        SettingsCategory("Reminders", "Notifications, snooze and repeats") {
+        SettingsCategory(
+            "Reminders",
+            "Notifications, snooze and repeats",
+            accent = CategoryAccent.Reminders,
+            categoryIcon = AppIcons.Reminder,
+        ) {
             SettingsCard {
             SettingsRow(AppIcons.Reminder, Candy.Tangerine, "Notifications", trailing = {
                 GlassSwitch(settings.notifications, onChange = { viewModel.setSetting("notifications", it) })
@@ -225,7 +250,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         }
         }
 
-        SettingsCategory("Accessibility", "Motion, transparency and labels") {
+        SettingsCategory(
+            "Accessibility",
+            "Motion, transparency and labels",
+            accent = CategoryAccent.Accessibility,
+            categoryIcon = AppIcons.Motion,
+        ) {
             SettingsCard {
             SettingsRow(AppIcons.Motion, Candy.Bubblegum, "Reduce motion", trailing = {
                 GlassSwitch(settings.reduceMotion, onChange = { viewModel.setReduceMotion(it) })
@@ -243,7 +273,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         }
         }
 
-        SettingsCategory("Data", "Backup, import and desktop access") {
+        SettingsCategory(
+            "Data",
+            "Backup, import and desktop access",
+            accent = CategoryAccent.Data,
+            categoryIcon = AppIcons.Export,
+        ) {
             SettingsCard {
             SettingsRow(AppIcons.Export, Candy.Sky, "Backup and export", "Encrypted with a passphrase") {
                 exportPass = recoveryText
@@ -262,7 +297,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         }
         }
 
-        SettingsCategory("Google Drive", "Cloud backup and recovery") {
+        SettingsCategory(
+            "Google Drive",
+            "Cloud backup and recovery",
+            accent = CategoryAccent.Drive,
+            categoryIcon = AppIcons.Drive,
+        ) {
             SettingsCard {
             val host = context as? com.pinfold.app.sync.DriveSignInHost
             val signIn = host?.driveSignIn
@@ -355,7 +395,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         }
         }
 
-        SettingsCategory("About", "Licences, promises and version") {
+        SettingsCategory(
+            "About",
+            "Licences, promises and version",
+            accent = CategoryAccent.About,
+            categoryIcon = AppIcons.Info,
+        ) {
             SettingsCard {
             SettingsRow(AppIcons.Licences, Candy.Sky, "Open source licences", trailing = {})
             SettingsDivider()

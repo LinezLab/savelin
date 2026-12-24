@@ -83,6 +83,13 @@ internal fun displayOption(raw: String): String =
 private val NeonShape = RoundedCornerShape(22.dp)
 
 /**
+ * Height of a card's header block (title row plus caption band). The seam glow is pinned to this
+ * fixed offset rather than the card's measured height, so opening a category grows the card
+ * downwards without the light sliding around.
+ */
+private val CardSeamY = 108.dp
+
+/**
  * One card of the reference screen: a deep blue glass body whose glow pools from the seam between
  * the title and the caption band, brightest at the centre and falling off to the corners, with a
  * hairline rim that lightens along the top edge. The glow colour is the card's accent, so a violet
@@ -138,15 +145,16 @@ private fun GlowCard(
             .clip(shape)
             .background(body)
             .drawWithCache {
-                // Built against the measured card so the glow pools on the seam, not the centre.
+                // Pinned to a fixed offset, never to `size.height`, so the light stays put while a
+                // category expands below it.
+                val seamY = CardSeamY.toPx()
                 val shader = RadialGradientShader(
-                    center = Offset(size.width / 2f, size.height * 0.62f),
-                    radius = size.maxDimension * 0.55f,
+                    center = Offset(size.width / 2f, seamY),
+                    radius = size.width * 0.62f,
                     colors = glowStops.map { it.second },
                     colorStops = glowStops.map { it.first },
                 )
                 val glow: Brush = ShaderBrush(shader)
-                val seamY = size.height * 0.62f
                 val seam = Brush.horizontalGradient(
                     0.00f to Color.Transparent,
                     0.18f to accent.copy(alpha = if (theme.dark) 0.55f else 0.35f),
@@ -445,9 +453,8 @@ fun SettingsSectionHeader(text: String) {
 /**
  * A collapsible category: one card, folded by default, timed slide (never a spring).
  *
- * The badge sits at the trailing edge while the card is folded. Opening it shrinks the badge and
- * moves it directly after the title, keeping the same row so it slides back to its exact place when
- * the card closes again.
+ * The badge sits above the title, both centred on the card's axis, and the header keeps a fixed
+ * height so the seam glow never moves. Opening a card only shrinks the badge in place.
  */
 @Composable
 fun SettingsCategory(
@@ -460,38 +467,27 @@ fun SettingsCategory(
     var expanded by rememberSaveable { mutableStateOf(false) }
     val theme = settingsColors
     val badge by animateDpAsState(
-        targetValue = if (expanded) 24.dp else 40.dp,
+        targetValue = if (expanded) 34.dp else 54.dp,
         animationSpec = tween(240, easing = FastOutSlowInEasing),
         label = "categoryBadgeSize",
     )
     GlowCard(accent = accent, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().clickable { expanded = !expanded }
-                .padding(start = 20.dp, end = 16.dp, top = 20.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        // Badge on top, title under it, both on the card's centre axis. The block is exactly one
+        // seam height tall, so the glow can never drift as the card opens.
+        Column(
+            Modifier.fillMaxWidth().height(CardSeamY)
+                .clickable { expanded = !expanded },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
+            GlowTile(categoryIcon, accent, size = badge, glyph = badge * 0.52f)
+            Spacer(Modifier.height(8.dp))
             Text(
                 title,
-                style = ClearType.Title.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold),
+                style = ClearType.Title.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
                 color = theme.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            if (expanded) {
-                GlowTile(categoryIcon, accent, size = badge, glyph = badge * 0.52f)
-            }
-            Spacer(Modifier.weight(1f))
-            if (!expanded) {
-                GlowTile(categoryIcon, accent, size = badge, glyph = badge * 0.52f)
-            }
-            AppIcons.Icon(
-                AppIcons.Expand,
-                if (expanded) "Collapse $title" else "Expand $title",
-                modifier = Modifier.rotate(if (expanded) 180f else 0f),
-                tint = theme.inkSoft,
-                size = 20.dp,
             )
         }
         FadingHairline()
