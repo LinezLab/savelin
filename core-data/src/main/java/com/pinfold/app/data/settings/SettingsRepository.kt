@@ -41,8 +41,6 @@ data class AppSettings(
     val proxiesEnabled: Boolean = false,
     val proxyTemplate: String = "",
     val cardColumns: Int = 2,
-    val homeFolderCardStyle: String = "LIGHT",
-    val showHomeFolderCards: Boolean = true,
     val cardSpacing: String = "TIGHT",
     val cardCaptionStyle: String = "BELOW",
     val cardTitleLines: Int = 1,
@@ -140,8 +138,6 @@ class SettingsRepository(private val context: Context) {
             proxiesEnabled = p[Keys.proxiesEnabled] ?: false,
             proxyTemplate = p[Keys.proxyTemplate] ?: "",
             cardColumns = p[Keys.cardColumns] ?: 2,
-            homeFolderCardStyle = p[Keys.homeFolderCardStyle] ?: "LIGHT",
-            showHomeFolderCards = p[Keys.showHomeFolderCards] ?: true,
             cardSpacing = p[Keys.cardSpacing] ?: "TIGHT",
             cardCaptionStyle = p[Keys.cardCaptionStyle] ?: "BELOW",
             cardTitleLines = p[Keys.cardTitleLines] ?: 1,
@@ -299,8 +295,6 @@ class SettingsRepository(private val context: Context) {
         val proxiesEnabled = booleanPreferencesKey("proxies_enabled")
         val proxyTemplate = stringPreferencesKey("proxy_template")
         val cardColumns = intPreferencesKey("card_columns")
-        val homeFolderCardStyle = stringPreferencesKey("homeFolderCardStyle")
-        val showHomeFolderCards = booleanPreferencesKey("showHomeFolderCards")
         val cardSpacing = stringPreferencesKey("card_spacing")
         val cardCaptionStyle = stringPreferencesKey("card_caption_style")
         val cardTitleLines = intPreferencesKey("card_title_lines")

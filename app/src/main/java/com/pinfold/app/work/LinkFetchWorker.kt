@@ -43,10 +43,25 @@ class LinkFetchWorker(
         val isPrivateFlag = payload?.isPrivate ?: inputData.getBoolean(KEY_IS_PRIVATE, false)
         val db = PinfoldDatabase.get(applicationContext)
         val currentSettings = SettingsRepository(applicationContext).settings.first()
-        if (currentSettings.offlineMode) return@withContext Result.success()
         val userAgent = currentSettings.previewUserAgent
 
         val normalized = UrlNormalizer.normalize(rawUrl)
+        val existing = db.bookmarkDao().findByNormalizedUrl(normalized)
+        val id = existing?.id ?: db.bookmarkDao().insert(
+            Bookmark(
+                url = normalized,
+                originalUrl = rawUrl,
+                normalizedUrl = normalized,
+                title = PlatformDetector.siteName(normalized),
+                siteName = PlatformDetector.domain(normalized),
+                platform = PlatformDetector.platform(normalized),
+                isPrivate = if (hasPrivateFlag) isPrivateFlag else false,
+                fetchStatus = FetchStatus.PENDING,
+            ),
+        )
+        if (id <= 0) return@withContext Result.success()
+        // Offline mode keeps the link the user just saved and skips preview fetching for now.
+        if (currentSettings.offlineMode) return@withContext Result.success()
         val client = HttpClientFactory.create()
         val host = runCatching { java.net.URI.create(normalized).host.orEmpty() }.getOrDefault("")
         val logHost: (String, String) -> Unit = { h, purpose ->
@@ -70,18 +85,6 @@ class LinkFetchWorker(
             DiagnosticsLog.issue("Preview", "fetch", why)
             return@withContext if (runAttemptCount >= 5) Result.failure() else Result.retry()
         }
-
-        val existing = db.bookmarkDao().findByNormalizedUrl(normalized)
-        val id = existing?.id ?: db.bookmarkDao().insert(
-            Bookmark(
-                url = preview.url.ifBlank { normalized },
-                originalUrl = rawUrl,
-                normalizedUrl = normalized,
-                isPrivate = if (hasPrivateFlag) isPrivateFlag else false,
-                fetchStatus = FetchStatus.PENDING,
-            ),
-        )
-        if (id <= 0) return@withContext Result.success()
 
         runCatching {
             FaviconStore(applicationContext, client, logHost).store(preview.url, preview.faviconUrls)
@@ -124,6 +127,7 @@ class LinkFetchWorker(
         val effectivePrivate = if (hasPrivateFlag) isPrivateFlag else current.isPrivate
         db.bookmarkDao().update(
             current.copy(
+                url = preview.url.ifBlank { normalized },
                 title = cleaned.displayTitle,
                 displayTitle = cleaned.displayTitle,
                 authorHandle = cleaned.authorHandle,

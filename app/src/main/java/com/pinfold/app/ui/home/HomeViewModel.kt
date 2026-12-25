@@ -83,16 +83,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
     private val baseItems = query.debounce(150).flatMapLatest { text ->
-        if (text.isNotBlank()) {
-            combine(repository.search(text), repository.observeAll()) { matches, all ->
-                val folderIds = matchingFolderBookmarkIds(all, text)
-                (matches + all.filter { it.bookmark.id in folderIds })
-                    .distinctBy { it.bookmark.id }
-                    .sortedByDescending { it.bookmark.createdAt }
-            }
-        } else {
-            repository.observeAll()
-        }
+        if (text.isNotBlank()) repository.search(text) else repository.observeAll()
     }
 
     val items: StateFlow<List<BookmarkWithTags>> = combine(

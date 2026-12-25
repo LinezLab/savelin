@@ -1,14 +1,13 @@
-package com.pinfold.app.ui.settings
+﻿package com.pinfold.app.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.OverscrollEffect
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.layout.onSizeChanged
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.pinfold.app.ui.glass.GlassComponent
-import com.pinfold.app.ui.glass.LocalBackdrop
-import com.pinfold.app.ui.glass.SavelinGlass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,16 +49,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.RadialGradientShader
-import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -83,20 +81,12 @@ internal fun displayOption(raw: String): String =
 private val NeonShape = RoundedCornerShape(22.dp)
 
 /**
- * Height of a card's header block (title row plus caption band). The seam glow is pinned to this
- * fixed offset rather than the card's measured height, so opening a category grows the card
- * downwards without the light sliding around.
- */
-private val CardSeamY = 108.dp
-
-/**
- * One card of the reference screen: a deep blue glass body whose glow pools from the seam between
- * the title and the caption band, brightest at the centre and falling off to the corners, with a
- * hairline rim that lightens along the top edge. The glow colour is the card's accent, so a violet
- * card, a cyan card and a green card share one structure and differ only in hue.
+ * One glossy card: a soft accent halo bleeding past the edge, a 1dp gradient rim, and a body that
+ * runs from the lighter top stop to the darker bottom stop. Brushes are remembered so scrolling
+ * only re-runs cheap draws.
  */
 @Composable
-private fun GlowCard(
+private fun NeonSurface(
     accent: Color,
     modifier: Modifier = Modifier,
     shape: Shape = NeonShape,
@@ -104,102 +94,39 @@ private fun GlowCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val theme = settingsColors
-    // Each category owns its colour: the accent washes the top of the card and settles into the
-    // theme body below, so the stack reads as a colour-coded column like the reference.
-    val body = remember(theme.cardTop, theme.cardBottom, accent) {
-        val topWash = if (theme.dark) 0.56f else 0.24f
-        val bottomWash = if (theme.dark) 0.18f else 0.08f
-        Brush.verticalGradient(
-            listOf(
-                lerpColor(theme.cardTop, accent, topWash),
-                lerpColor(theme.cardBottom, accent, bottomWash),
-                theme.cardBottom,
-            ),
+    val halo = remember(accent, theme.glowAlpha) {
+        Brush.radialGradient(
+            0f to accent.copy(alpha = theme.glowAlpha),
+            0.70f to accent.copy(alpha = theme.glowAlpha * 0.35f),
+            1f to Color.Transparent,
         )
     }
-    // Stops for the seam glow. The core is a hot, near-white version of the accent so the light
-    // reads as a lamp behind the hairline, exactly like the reference cards.
-    val glowStops: Array<Pair<Float, Color>> = remember(accent, theme.dark) {
-        val hot = lerpColor(accent, Color.White, 0.42f)
-        if (theme.dark) {
-            arrayOf<Pair<Float, Color>>(
-                0.00f to hot.copy(alpha = 1.00f),
-                0.10f to hot.copy(alpha = 0.88f),
-                0.26f to accent.copy(alpha = 0.72f),
-                0.46f to accent.copy(alpha = 0.46f),
-                0.68f to accent.copy(alpha = 0.20f),
-                0.86f to accent.copy(alpha = 0.07f),
-                1.00f to Color.Transparent,
-            )
-        } else {
-            arrayOf<Pair<Float, Color>>(
-                0.00f to hot.copy(alpha = 0.62f),
-                0.14f to accent.copy(alpha = 0.40f),
-                0.38f to accent.copy(alpha = 0.20f),
-                0.68f to accent.copy(alpha = 0.07f),
-                1.00f to Color.Transparent,
-            )
-        }
+    val rim = remember(accent, theme.rimStart, theme.rimMid, theme.rimEnd) {
+        Brush.linearGradient(listOf(theme.rimStart, accent, theme.rimMid, theme.rimEnd))
     }
-    val rim = remember(accent, theme.dark) {
-        Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = if (theme.dark) 0.20f else 0.85f),
-                accent.copy(alpha = if (theme.dark) 0.30f else 0.20f),
-                Color.White.copy(alpha = if (theme.dark) 0.05f else 0.55f),
-            ),
-        )
+    val body = remember(theme.cardTop, theme.cardBottom) {
+        Brush.verticalGradient(listOf(theme.cardTop, theme.cardBottom))
     }
     Column(
         modifier
-            .clip(shape)
-            .background(body)
-            .drawWithCache {
-                // Pinned to a fixed offset, never to `size.height`, so the light stays put while a
-                // category expands below it.
-                val seamY = CardSeamY.toPx()
-                val shader = RadialGradientShader(
-                    center = Offset(size.width / 2f, seamY),
-                    radius = size.width * 0.62f,
-                    colors = glowStops.map { it.second },
-                    colorStops = glowStops.map { it.first },
+            .drawBehind {
+                val inset = 9.dp.toPx()
+                drawRoundRect(
+                    brush = halo,
+                    topLeft = Offset(-inset, -inset),
+                    size = Size(size.width + inset * 2f, size.height + inset * 2f),
+                    cornerRadius = CornerRadius(22.dp.toPx() + inset),
                 )
-                val glow: Brush = ShaderBrush(shader)
-                val seam = Brush.horizontalGradient(
-                    0.00f to Color.Transparent,
-                    0.18f to accent.copy(alpha = if (theme.dark) 0.55f else 0.35f),
-                    0.50f to lerpColor(accent, Color.White, 0.55f).copy(alpha = if (theme.dark) 1f else 0.75f),
-                    0.82f to accent.copy(alpha = if (theme.dark) 0.55f else 0.35f),
-                    1.00f to Color.Transparent,
-                )
-                onDrawBehind {
-                    drawRect(glow)
-                    // The hot line itself: a thin core with a soft band bleeding around it.
-                    val core = 1.5.dp.toPx()
-                    val band = 9.dp.toPx()
-                    drawRect(
-                        brush = seam,
-                        topLeft = Offset(0f, seamY - band),
-                        size = androidx.compose.ui.geometry.Size(size.width, band * 2f),
-                        alpha = 0.28f,
-                    )
-                    drawRect(
-                        brush = seam,
-                        topLeft = Offset(0f, seamY - core / 2f),
-                        size = androidx.compose.ui.geometry.Size(size.width, core),
-                    )
-                }
             }
             .border(1.dp, rim, shape)
+            .clip(shape)
+            .background(body)
             .padding(contentPadding),
         content = content,
     )
 }
 
-/**
- * The rounded-square badge of the reference cards: a glass tile with the glyph in white and its own
- * accent halo, so the icon glows the same way the seam line does.
- */
+/** The glowing rounded-square icon tile of the reference cards. */
 @Composable
 private fun GlowTile(
     icon: Int,
@@ -210,39 +137,13 @@ private fun GlowTile(
 ) {
     val theme = settingsColors
     val tileShape = RoundedCornerShape(size / 3)
-    val hot = lerpColor(accent, Color.White, 0.35f)
-    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier.fillMaxSize().drawBehind {
-                val spread = size.toPx() * 0.45f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        listOf(
-                            accent.copy(alpha = if (theme.dark) 0.70f else 0.28f),
-                            accent.copy(alpha = if (theme.dark) 0.22f else 0.10f),
-                            Color.Transparent,
-                        ),
-                    ),
-                    radius = size.toPx() * 0.5f + spread,
-                    center = Offset(this.size.width / 2f, this.size.height / 2f),
-                )
-            },
-        )
-        Box(
-            Modifier.fillMaxSize().clip(tileShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            hot.copy(alpha = if (theme.dark) 0.42f else 0.26f),
-                            accent.copy(alpha = if (theme.dark) 0.30f else 0.14f),
-                        ),
-                    ),
-                )
-                .border(1.dp, accent.copy(alpha = if (theme.dark) 0.70f else 0.38f), tileShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            AppIcons.Icon(icon, description, tint = if (theme.dark) Color.White else theme.ink, size = glyph)
-        }
+    Box(
+        Modifier.size(size).clip(tileShape)
+            .background(accent.copy(alpha = if (theme.dark) 0.20f else 0.14f))
+            .border(1.dp, accent.copy(alpha = 0.55f), tileShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        AppIcons.Icon(icon, description, tint = if (theme.dark) Color.White else theme.ink, size = glyph)
     }
 }
 
@@ -310,7 +211,7 @@ fun SettingsScaffold(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                     Spacer(Modifier.size(8.dp))
                     Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
@@ -330,46 +231,35 @@ fun SettingsScaffold(
 @Composable
 fun SettingsProfileCard(name: String, subtitle: String, onClick: () -> Unit) {
     val theme = settingsColors
-    GlowCard(
-        accent = Candy.Grape,
+    NeonSurface(
+        accent = Candy.Bubblegum,
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 22.dp, bottom = 18.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(
-                name,
-                style = ClearType.Title.copy(fontSize = 26.sp, fontWeight = FontWeight.Bold),
-                color = theme.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            GlowTile(AppIcons.Person, Candy.Grape, size = 46.dp, glyph = 22.dp)
+            GlowTile(AppIcons.Person, Candy.Bubblegum, size = 46.dp, glyph = 22.dp)
+            Column(Modifier.weight(1f)) {
+                Text(name, style = ClearType.BodyStrong, color = theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "Local vault",
+                    style = ClearType.Caption,
+                    color = theme.inkSoft,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            AppIcons.Icon(AppIcons.Chevron, null, tint = theme.inkSoft, size = 18.dp)
         }
         FadingHairline()
         Box(
             Modifier.fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(theme.wellTop, theme.wellBottom)))
-                .padding(horizontal = 20.dp, vertical = 13.dp),
+                .padding(horizontal = 16.dp, vertical = 9.dp),
         ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    subtitle,
-                    style = ClearType.Caption.copy(fontSize = 13.sp),
-                    color = theme.inkSoft,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                AppIcons.Icon(AppIcons.Chevron, null, tint = theme.inkSoft, size = 16.dp)
-            }
+            Text(subtitle, style = ClearType.Caption, color = theme.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -378,44 +268,26 @@ fun SettingsProfileCard(name: String, subtitle: String, onClick: () -> Unit) {
 @Composable
 fun SettingsPromoBanner(title: String, body: String, action: String, onClick: () -> Unit) {
     val theme = settingsColors
-    GlowCard(accent = Candy.Grape, modifier = Modifier.fillMaxWidth()) {
+    NeonSurface(accent = Candy.Grape, modifier = Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 20.dp, bottom = 16.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                title,
-                style = ClearType.Title.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold),
-                color = theme.ink,
-                maxLines = 1,
-                modifier = Modifier.weight(1f),
-            )
-            GlowTile(AppIcons.Selected, Candy.Grape, size = 44.dp, glyph = 22.dp)
-        }
-        FadingHairline()
-        Row(
-            Modifier.fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(theme.wellTop, theme.wellBottom)))
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                body,
-                style = ClearType.Caption.copy(fontSize = 13.sp),
-                color = theme.inkSoft,
-                maxLines = 3,
-                modifier = Modifier.weight(1f),
-            )
+            AppIcons.Icon(AppIcons.Selected, null, tint = theme.bannerInk, size = 22.dp)
+            Column(Modifier.weight(1f)) {
+                Text(title, style = ClearType.BodyStrong, color = theme.bannerInk, maxLines = 1)
+                Spacer(Modifier.height(2.dp))
+                Text(body, style = ClearType.Caption, color = theme.bannerInkSoft, maxLines = 3)
+            }
             Box(
-                Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f))
-                    .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp),
+                Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f))
+                    .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
             ) {
                 Text(
                     action,
                     style = ClearType.Caption.copy(fontWeight = FontWeight.SemiBold),
-                    color = theme.ink,
+                    color = theme.bannerInk,
                     maxLines = 1,
                 )
             }
@@ -431,7 +303,7 @@ fun SettingsCard(
     verticalArrangement: Arrangement.Vertical? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    GlowCard(accent = settingsColors.rimMid, modifier = modifier, contentPadding = contentPadding) {
+    NeonSurface(accent = settingsColors.rimMid, modifier = modifier, contentPadding = contentPadding) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = verticalArrangement ?: Arrangement.Top) { content() }
     }
 }
@@ -460,138 +332,55 @@ fun SettingsSectionHeader(text: String) {
     )
 }
 
-/**
- * A category navigation card: title and badge over a wide pool of light, a bright beam, then the
- * caption on a quiet navy (or pale) band. Tapping it opens that category's full screen.
- */
+/** A collapsible category: one neon card, folded by default, timed slide (never a spring). */
 @Composable
 fun SettingsCategory(
     title: String,
     subtitle: String? = null,
     accent: Color = Candy.Grape,
-    categoryIcon: Int = AppIcons.Settings,
-    onClick: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val theme = settingsColors
-    val dark = theme.dark
-    val shape = RoundedCornerShape(32.dp)
-    val base = if (dark) Color(0xFF12173A) else theme.cardTop
-    val top = lerpColor(base, accent, if (dark) 0.16f else 0.08f)
-    val hot = lerpColor(accent, Color.White, 0.85f)
-    val rim = Brush.verticalGradient(
-        listOf(
-            Color.White.copy(alpha = if (dark) 0.26f else 0.90f),
-            Color.White.copy(alpha = if (dark) 0.05f else 0.50f),
-        ),
-    )
-    // The card's own light is recorded as a layer, so the ribbon's glass has something to frost and bend.
-    val light = rememberLayerBackdrop()
-    val combined = rememberCombinedBackdrop(LocalBackdrop.current, light)
-    var seamY by remember { mutableStateOf(0) }
-    val lower = if (dark) Color(0xFF0E1130) else theme.cardBottom
-    Box(
-        Modifier.fillMaxWidth().clip(shape)
-            .border(1.dp, rim, shape)
-            .clickable(onClick = onClick),
-    ) {
-        Box(
-            Modifier.matchParentSize().layerBackdrop(light).drawBehind {
-                drawRect(lower)
-                drawRect(top, size = size.copy(height = seamY.toFloat()))
-                val seam = Offset(size.width * 0.54f, seamY.toFloat())
-                fun pool(colors: List<Color>, radius: Float, squash: Float) =
-                    scale(scaleX = 1f, scaleY = squash, pivot = seam) {
-                        drawCircle(Brush.radialGradient(colors, seam, radius), radius, seam)
-                    }
-                pool(listOf(accent.copy(alpha = if (dark) 0.95f else 0.40f), Color.Transparent), size.width * 0.62f, 0.55f)
-                pool(listOf(hot, hot.copy(alpha = 0.45f), Color.Transparent), size.width * 0.34f, 0.32f)
-            },
-        )
-        CompositionLocalProvider(LocalBackdrop provides combined) {
-            Column(Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 108.dp)
-                        .onSizeChanged { seamY = it.height }
-                        .padding(horizontal = 24.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
+    NeonSurface(accent = accent, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = ClearType.BodyStrong, color = theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (subtitle != null) {
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        title,
-                        style = ClearType.Title.copy(fontSize = 25.sp, fontWeight = FontWeight.Normal),
-                        color = theme.ink,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    GlowTile(categoryIcon, accent, size = 58.dp, glyph = 28.dp)
-                }
-                // The beam: a thin white-hot line that fades out at both ends.
-                val beam = if (dark) hot else accent
-                Box(
-                    Modifier.fillMaxWidth().height(2.dp).background(
-                        Brush.horizontalGradient(
-                            listOf(Color.Transparent, beam.copy(alpha = 0.6f), beam, beam.copy(alpha = 0.6f), Color.Transparent),
-                        ),
-                    ),
-                )
-                // The ribbon wears the app's liquid glass, so the main glass settings drive it.
-                Box(
-                    Modifier.fillMaxWidth()
-                        .then(
-                            SavelinGlass.modifierFor(
-                                GlassComponent.SETTINGS_SURFACES,
-                                RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp),
-                            ),
-                        )
-                        .padding(horizontal = 24.dp, vertical = 18.dp),
-                ) {
-                    Text(
-                        subtitle.orEmpty(),
-                        style = ClearType.Caption.copy(fontSize = 14.sp),
+                        subtitle,
+                        style = ClearType.Caption,
                         color = theme.inkSoft,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
+            AppIcons.Icon(
+                AppIcons.Expand,
+                if (expanded) "Collapse $title" else "Expand $title",
+                modifier = Modifier.rotate(if (expanded) 180f else 0f),
+                tint = theme.inkSoft,
+                size = 18.dp,
+            )
         }
-    }
-}
-
-/** A plain grouped card used on category detail screens, matching the reference's quiet surfaces. */
-@Composable
-fun SettingsPlainCard(
-    modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(vertical = 4.dp),
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val theme = settingsColors
-    val shape = RoundedCornerShape(18.dp)
-    Column(
-        modifier.fillMaxWidth().clip(shape)
-            .background(Brush.verticalGradient(listOf(theme.cardTop, theme.cardBottom)))
-            .border(1.dp, theme.hairline, shape)
-            .padding(contentPadding),
-        content = content,
-    )
-}
-
-/** A detail-screen section title and its plain card. */
-@Composable
-fun SettingsDetailGroup(
-    title: String,
-    accent: Color,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(Modifier.fillMaxWidth()) {
-        Text(
-            title,
-            style = ClearType.Caption.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-            color = accent,
-            modifier = Modifier.padding(start = 18.dp, bottom = 8.dp),
-        )
-        SettingsPlainCard { content() }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(tween(220, easing = FastOutSlowInEasing), Alignment.Top) +
+                fadeIn(tween(160, easing = FastOutSlowInEasing)),
+            exit = shrinkVertically(tween(180, easing = FastOutSlowInEasing), Alignment.Top) +
+                fadeOut(tween(120, easing = FastOutSlowInEasing)),
+        ) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(theme.wellTop, theme.wellBottom)))
+                    .padding(vertical = 4.dp),
+            ) { content() }
+        }
     }
 }
 
@@ -714,7 +503,7 @@ fun ChoiceTile(
             .border(1.dp, if (selected) theme.rimMid else theme.hairline, NeonShape)
             .pressable(onClick = onClick)
             .padding(8.dp),
-        horizontalAlignment = Alignment.Start,
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Box(Modifier.height(82.dp).fillMaxWidth()) { preview() }
@@ -723,7 +512,6 @@ fun ChoiceTile(
             label,
             style = ClearType.Caption.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal),
             color = theme.ink,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Start,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
