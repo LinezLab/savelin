@@ -25,7 +25,7 @@ internal fun DrawScope.recordLayer(
         val prevDensity = drawContext.density
         drawContext.density = density
         try {
-            this.block()
+            guardCanvas { this.block() }
         } catch (t: Throwable) {
             Log.e("SavelinBackdrop", "layer record failed", t)
         } finally {

@@ -326,22 +326,26 @@ private class DrawBackdropNode(
     }
 
     override fun ContentDrawScope.draw() {
-        if (effectScope.update(this)) {
-            updateEffects()
-        }
+        // The glass node places itself in its own layer; keep one spare save under its content so a
+        // stray restore inside the glass drawing cannot underflow the layer's recorder.
+        guardCanvas {
+            if (effectScope.update(this)) {
+                updateEffects()
+            }
 
-        onDrawBehind?.invoke(this)
-        drawBackdropLayer()
-        onDrawSurface?.invoke(this)
-        drawContent()
-        onDrawFront?.invoke(this)
+            onDrawBehind?.invoke(this)
+            drawBackdropLayer()
+            onDrawSurface?.invoke(this)
+            drawContent()
+            onDrawFront?.invoke(this)
 
-        exportedBackdrop?.graphicsLayer?.let { layer ->
-            recordLayer(layer) {
-                onDrawBehind?.invoke(this)
-                runCatching { drawBackdropLayer() }
-                onDrawSurface?.invoke(this)
-                onDrawFront?.invoke(this)
+            exportedBackdrop?.graphicsLayer?.let { layer ->
+                recordLayer(layer) {
+                    onDrawBehind?.invoke(this)
+                    runCatching { drawBackdropLayer() }
+                    onDrawSurface?.invoke(this)
+                    onDrawFront?.invoke(this)
+                }
             }
         }
     }

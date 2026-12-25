@@ -46,8 +46,10 @@ import kotlin.math.sign
 @Stable
 class GlassLuminance internal constructor(initial: Float, internal val layer: GraphicsLayer) {
     private val anim = Animatable(initial)
-    private var recorded = false
-    private val recording = AtomicBoolean(false)
+    private val recorded = AtomicBoolean(false)
+    // One owner of [layer] at a time: the UI thread recording the small copy and the reader
+    // thread taking it to a bitmap must never overlap on the same RenderNode.
+    private val busy = AtomicBoolean(false)
 
     /** 0 (black behind) … 1 (white behind). Read while drawing. */
     val value: Float get() = anim.value
@@ -65,51 +67,60 @@ class GlassLuminance internal constructor(initial: Float, internal val layer: Gr
         drawBackdrop()
         val w = (size.width / DOWN).toInt().coerceAtLeast(1)
         val h = (size.height / DOWN).toInt().coerceAtLeast(1)
-        recording.set(true)
-        try {
-            layer.record(IntSize(w, h)) {
-                try {
-                    scale(1f / DOWN, 1f / DOWN, pivot = Offset.Zero) { drawBackdrop() }
-                } catch (t: Throwable) {
-                    Log.e("SavelinBackdrop", "layer record failed", t)
+        // The reader may be holding the layer right now. Skip the copy for this frame (the visual
+        // draw above has already happened); the next frame records it.
+        if (busy.compareAndSet(false, true)) {
+            try {
+                layer.record(IntSize(w, h)) {
+                    try {
+                        scale(1f / DOWN, 1f / DOWN, pivot = Offset.Zero) { drawBackdrop() }
+                    } catch (t: Throwable) {
+                        Log.e("SavelinBackdrop", "layer record failed", t)
+                    }
                 }
+                recorded.set(true)
+            } catch (t: Throwable) {
+                Log.e("SavelinBackdrop", "layer record failed", t)
+            } finally {
+                busy.set(false)
             }
-        } finally {
-            recording.set(false)
         }
-        recorded = true
     }
 
     internal suspend fun run() {
         val px = IntArray(SAMPLES * SAMPLES)
         var waited = 0
         while (true) {
-            if (!recorded) {
+            if (!recorded.get()) {
                 // nothing drawn to read yet: don't hold the surface back for ever
                 if (!measured && ++waited > 12) measured = true
                 delay(16)
                 continue
             }
-            if (recording.get()) {
+            if (!busy.compareAndSet(false, true)) {
                 delay(SAMPLE_INTERVAL_MS)
                 continue
             }
-            val lum = withContext(Dispatchers.Default) {
-                runCatching {
-                    val full = layer.toImageBitmap().asAndroidBitmap()
-                    // a hardware bitmap can't be read: a small software copy can
-                    val small = Bitmap.createScaledBitmap(full, SAMPLES, SAMPLES, true).copy(Bitmap.Config.ARGB_8888, false)
-                    small.getPixels(px, 0, SAMPLES, 0, 0, SAMPLES, SAMPLES)
-                    var sum = 0.0
-                    var n = 0
-                    for (c in px) {
-                        // what was not drawn (outside every layer) says nothing
-                        if ((c ushr 24) < 8) continue
-                        sum += (0.2126 * ((c shr 16) and 0xFF) + 0.7152 * ((c shr 8) and 0xFF) + 0.0722 * (c and 0xFF)) / 255.0
-                        n++
-                    }
-                    if (n == 0) null else (sum / n).toFloat()
-                }.getOrNull()
+            val lum = try {
+                withContext(Dispatchers.Default) {
+                    runCatching {
+                        val full = layer.toImageBitmap().asAndroidBitmap()
+                        // a hardware bitmap can't be read: a small software copy can
+                        val small = Bitmap.createScaledBitmap(full, SAMPLES, SAMPLES, true).copy(Bitmap.Config.ARGB_8888, false)
+                        small.getPixels(px, 0, SAMPLES, 0, 0, SAMPLES, SAMPLES)
+                        var sum = 0.0
+                        var n = 0
+                        for (c in px) {
+                            // what was not drawn (outside every layer) says nothing
+                            if ((c ushr 24) < 8) continue
+                            sum += (0.2126 * ((c shr 16) and 0xFF) + 0.7152 * ((c shr 8) and 0xFF) + 0.0722 * (c and 0xFF)) / 255.0
+                            n++
+                        }
+                        if (n == 0) null else (sum / n).toFloat()
+                    }.getOrNull()
+                }
+            } finally {
+                busy.set(false)
             }
             if (lum == null && !measured && ++waited > 12) measured = true
             if (lum != null) {
