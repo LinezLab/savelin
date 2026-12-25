@@ -1,4 +1,4 @@
-﻿package com.pinfold.app.ui.settings
+package com.pinfold.app.ui.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -40,22 +40,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,9 +77,8 @@ internal fun displayOption(raw: String): String =
 private val NeonShape = RoundedCornerShape(22.dp)
 
 /**
- * One glossy card: a soft accent halo bleeding past the edge, a 1dp gradient rim, and a body that
- * runs from the lighter top stop to the darker bottom stop. Brushes are remembered so scrolling
- * only re-runs cheap draws.
+ * One glossy card: a soft accent halo bleeding past the edge and a body that runs from the lighter
+ * top stop to the darker bottom stop. Brushes are remembered so scrolling only re-runs cheap draws.
  */
 @Composable
 private fun NeonSurface(
@@ -101,9 +96,6 @@ private fun NeonSurface(
             1f to Color.Transparent,
         )
     }
-    val rim = remember(accent, theme.rimStart, theme.rimMid, theme.rimEnd) {
-        Brush.linearGradient(listOf(theme.rimStart, accent, theme.rimMid, theme.rimEnd))
-    }
     val body = remember(theme.cardTop, theme.cardBottom) {
         Brush.verticalGradient(listOf(theme.cardTop, theme.cardBottom))
     }
@@ -118,7 +110,6 @@ private fun NeonSurface(
                     cornerRadius = CornerRadius(22.dp.toPx() + inset),
                 )
             }
-            .border(1.dp, rim, shape)
             .clip(shape)
             .background(body)
             .padding(contentPadding),
@@ -158,9 +149,9 @@ private fun FadingHairline(modifier: Modifier = Modifier) {
 }
 
 /**
- * The profile-style page every settings screen sits on: a page fill with a static dot matrix, a top
- * bar with a round back button and a centred title, then the neon cards. [trailing] adds the round
- * action on the right of the bar (search on Settings itself).
+ * The profile-style page every settings screen sits on: a solid page fill, a top bar with a round
+ * back button and a centred title, then the cards. [trailing] adds the round action on the right of
+ * the bar (search on Settings itself).
  */
 @Composable
 fun SettingsScaffold(
@@ -176,22 +167,7 @@ fun SettingsScaffold(
     SettingsPaletteScope {
         val theme = settingsColors
         Box(
-            Modifier.fillMaxSize().background(theme.page).drawWithCache {
-                // The dots are baked into one path here: the draw itself is a single drawPath call.
-                val step = 22.dp.toPx()
-                val radius = 1.1.dp.toPx()
-                val dots = Path()
-                var y = step / 2f
-                while (y < size.height) {
-                    var x = step / 2f
-                    while (x < size.width) {
-                        dots.addOval(Rect(x - radius, y - radius, x + radius, y + radius))
-                        x += step
-                    }
-                    y += step
-                }
-                onDrawBehind { drawPath(dots, theme.pageDot) }
-            },
+            Modifier.fillMaxSize().background(theme.page),
         ) {
             Column(
                 Modifier.fillMaxWidth().windowInsetsPadding(topInsets)
@@ -332,19 +308,20 @@ fun SettingsSectionHeader(text: String) {
     )
 }
 
-/** A collapsible category: one neon card, folded by default, timed slide (never a spring). */
+/** A collapsible category: one card, folded by default, timed slide (never a spring). */
 @Composable
 fun SettingsCategory(
     title: String,
     subtitle: String? = null,
     accent: Color = Candy.Grape,
+    expanded: Boolean,
+    onToggle: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
     val theme = settingsColors
     NeonSurface(accent = accent, modifier = Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().clickable { onToggle() }.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {

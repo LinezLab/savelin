@@ -1,4 +1,4 @@
-﻿package com.pinfold.app.ui.settings
+package com.pinfold.app.ui.settings
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,6 +19,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +64,7 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val settings by viewModel.settings.collectAsState()
     val theme = settingsColors
+    var openCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var recoveryText by remember { mutableStateOf(AtRest.backupKey()?.let { RecoveryKey.encode(it) }.orEmpty()) }
     var backupMessage by remember { mutableStateOf("") }
     var pendingExportPass by remember { mutableStateOf<CharArray?>(null) }
@@ -103,7 +105,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
             onClick = { recoveryText = runCatching { RecoveryKey.encode(AtRest.ensureBackupKey()) }.getOrDefault(""); if (recoveryText.isNotBlank()) recoveryOpen = true },
         )
 
-        SettingsCategory("Appearance", "Theme, cards, background and effects") {
+        SettingsCategory(
+            "Appearance",
+            "Theme, cards, background and effects",
+            expanded = openCategory == "Appearance",
+            onToggle = { openCategory = if (openCategory == "Appearance") null else "Appearance" },
+        ) {
             SettingsCard {
                 SettingsChoiceRow(AppIcons.Appearance, Candy.Grape, "Theme", settings.themeMode, listOf("AUTO", "LIGHT", "DARK")) { viewModel.setSetting("themeMode", it) }
                 SettingsDivider()
@@ -127,7 +134,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
             }
         }
 
-        SettingsCategory("Interaction", "Haptics, glass and motion") {
+        SettingsCategory(
+            "Interaction",
+            "Haptics, glass and motion",
+            expanded = openCategory == "Interaction",
+            onToggle = { openCategory = if (openCategory == "Interaction") null else "Interaction" },
+        ) {
             SettingsCard {
                 SettingsRow(AppIcons.Haptics, Candy.Mint, "Haptic feedback", trailing = {
                     GlassSwitch(settings.haptics != "OFF", onChange = { viewModel.setHaptics(if (it) "LIGHT" else "OFF") })
@@ -137,7 +149,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
             }
         }
 
-        SettingsCategory("Privacy", "Lock, private vault and offline control") {
+        SettingsCategory(
+            "Privacy",
+            "Lock, private vault and offline control",
+            expanded = openCategory == "Privacy",
+            onToggle = { openCategory = if (openCategory == "Privacy") null else "Privacy" },
+        ) {
             SettingsCard {
             SettingsRow(AppIcons.Lock, Candy.Sky, "Enable finger print / Face ID", trailing = {
                 GlassSwitch(settings.biometricLock, onChange = { viewModel.setBiometricLock(it) })
@@ -165,7 +182,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         }
         }
 
-        SettingsCategory("Preferences", "Previews and clipboard helpers") {
+        SettingsCategory(
+            "Preferences",
+            "Previews and clipboard helpers",
+            expanded = openCategory == "Preferences",
+            onToggle = { openCategory = if (openCategory == "Preferences") null else "Preferences" },
+        ) {
             SettingsCard {
             SettingsRow(AppIcons.Refetch, Candy.Mint, "Refetch missing previews", trailing = {
                 GlassSwitch(settings.refetchMissing, onChange = { viewModel.setSetting("refetchMissing", it) })
@@ -183,7 +205,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         }
         }
 
-        SettingsCategory("Reminders", "Notifications, snooze and repeats") {
+        SettingsCategory(
+            "Reminders",
+            "Notifications, snooze and repeats",
+            expanded = openCategory == "Reminders",
+            onToggle = { openCategory = if (openCategory == "Reminders") null else "Reminders" },
+        ) {
             SettingsCard {
             SettingsRow(AppIcons.Reminder, Candy.Tangerine, "Notifications", trailing = {
                 GlassSwitch(settings.notifications, onChange = { viewModel.setSetting("notifications", it) })
@@ -205,7 +232,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         }
         }
 
-        SettingsCategory("Accessibility", "Motion, transparency and labels") {
+        SettingsCategory(
+            "Accessibility",
+            "Motion, transparency and labels",
+            expanded = openCategory == "Accessibility",
+            onToggle = { openCategory = if (openCategory == "Accessibility") null else "Accessibility" },
+        ) {
             SettingsCard {
             SettingsRow(AppIcons.Motion, Candy.Bubblegum, "Reduce motion", trailing = {
                 GlassSwitch(settings.reduceMotion, onChange = { viewModel.setReduceMotion(it) })
@@ -223,7 +255,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         }
         }
 
-        SettingsCategory("Data", "Backup, import and desktop access") {
+        SettingsCategory(
+            "Data",
+            "Backup, import and desktop access",
+            expanded = openCategory == "Data",
+            onToggle = { openCategory = if (openCategory == "Data") null else "Data" },
+        ) {
             SettingsCard {
             SettingsRow(AppIcons.Export, Candy.Sky, "Backup and export", "Encrypted with a passphrase") {
                 exportPass = recoveryText
@@ -242,7 +279,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         }
         }
 
-        SettingsCategory("Google Drive", "Cloud backup and recovery") {
+        SettingsCategory(
+            "Google Drive",
+            "Cloud backup and recovery",
+            expanded = openCategory == "Google Drive",
+            onToggle = { openCategory = if (openCategory == "Google Drive") null else "Google Drive" },
+        ) {
             SettingsCard {
             val host = context as? com.pinfold.app.sync.DriveSignInHost
             val signIn = host?.driveSignIn
@@ -335,7 +377,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         }
         }
 
-        SettingsCategory("About", "Licences, promises and version") {
+        SettingsCategory(
+            "About",
+            "Licences, promises and version",
+            expanded = openCategory == "About",
+            onToggle = { openCategory = if (openCategory == "About") null else "About" },
+        ) {
             SettingsCard {
             SettingsRow(AppIcons.Licences, Candy.Sky, "Open source licences", trailing = {})
             SettingsDivider()
