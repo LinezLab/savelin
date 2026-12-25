@@ -3,7 +3,6 @@ package com.pinfold.app.ui.home
 import android.os.Build
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,7 +38,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -56,6 +54,7 @@ import com.pinfold.app.ui.components.SealedFile
 import com.pinfold.app.ui.glass.GlassLayer
 import com.pinfold.app.ui.glass.GlassLuminance
 import com.pinfold.app.ui.glass.GlassSettings
+import com.pinfold.app.ui.glass.InkOnLight
 import com.pinfold.app.ui.glass.adaptiveInk
 import com.pinfold.app.ui.glass.adaptiveWash
 import com.pinfold.app.ui.glass.glass
@@ -69,7 +68,6 @@ private const val LIGHT_CARD_WIDTH = 416f
 private const val LIGHT_CARD_HEIGHT = 442f
 private const val OVERLAY_CARD_WIDTH = 395f
 private const val OVERLAY_CARD_HEIGHT = 422f
-private const val INNER_CARD_WIDTH = 396f
 
 private val LightArtworkFallback = Brush.verticalGradient(
     listOf(Color(0xFFD9DCE4), Color(0xFFECEFF5)),
@@ -107,6 +105,7 @@ internal fun relativeAge(addedAt: Long, now: Long = System.currentTimeMillis()):
 internal fun FolderCardsRow(
     folders: List<BookmarkFolder>,
     style: String,
+    reduceTransparency: Boolean,
     onOpen: (BookmarkFolder) -> Unit,
     onMore: (BookmarkFolder) -> Unit,
 ) {
@@ -122,6 +121,7 @@ internal fun FolderCardsRow(
                 folder = folder,
                 style = style,
                 width = cardWidth,
+                reduceTransparency = reduceTransparency,
                 onOpen = { onOpen(folder) },
                 onMore = { onMore(folder) },
             )
@@ -134,6 +134,7 @@ private fun FolderCard(
     folder: BookmarkFolder,
     style: String,
     width: Dp,
+    reduceTransparency: Boolean,
     onOpen: () -> Unit,
     onMore: () -> Unit,
 ) {
@@ -186,26 +187,35 @@ private fun FolderCard(
             .clickable(onClick = onOpen),
     ) {
         if (overlay) {
+            val luminance = rememberGlassLuminance(enabled = true)
+            val menuLuminance = rememberGlassLuminance(enabled = true)
+            val ink = adaptiveInk(luminance, Color.White)
             GlassLayer(
                 modifier = Modifier.fillMaxSize(),
                 content = {
                     FolderArtwork(imagePath, artwork, Modifier.fillMaxSize())
                 },
                 above = {
-                    OverlayGlassPanel(
+                    FolderGlassPanel(
                         meta = meta,
                         title = folder.name,
                         faviconPath = faviconPath,
                         count = folder.count,
                         fontScale = fontScale,
                         scale = scale,
+                        wash = adaptiveWash(luminance?.value ?: 0.5f),
+                        ink = ink,
+                        luminance = luminance,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(8.dp),
                     )
-                    OverlayMenuPill(
+                    FolderGlassMenu(
                         pillScale = pillScale,
+                        wash = adaptiveWash(menuLuminance?.value ?: 0.5f),
+                        ink = adaptiveInk(menuLuminance, Color.White),
                         onMore = onMore,
+                        luminance = menuLuminance,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(top = (12f * scale).dp, end = (10f * scale).dp),
@@ -213,56 +223,45 @@ private fun FolderCard(
                 },
             )
         } else {
-            // Light card: the white outer plate frames an inset image. The content plate rises
-            // from the bottom and notches down around the pill at the right edge.
-            Box(
+            // Light card: the white outer plate frames an inset glass photo. Its milk wash never
+            // follows the photo, so the panel stays light; it only thickens when blur cannot help.
+            val panelWash = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || reduceTransparency) {
+                Color.White.copy(alpha = 0.92f)
+            } else {
+                Color.White.copy(alpha = 0.72f)
+            }
+            GlassLayer(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding((10f * scale).dp)
                     .clip(imageShape),
-            ) {
-                FolderArtwork(imagePath, artwork, Modifier.fillMaxSize())
-                Canvas(Modifier.matchParentSize()) {
-                    val unit = size.width / INNER_CARD_WIDTH
-                    val plate = Path().apply {
-                        moveTo(0f, 232f * unit)
-                        cubicTo(0f, 217f * unit, 10f * unit, 209f * unit, 24f * unit, 209f * unit)
-                        lineTo(302f * unit, 209f * unit)
-                        cubicTo(324f * unit, 209f * unit, 318f * unit, 242f * unit, 342f * unit, 242f * unit)
-                        lineTo(378f * unit, 242f * unit)
-                        cubicTo(390f * unit, 242f * unit, 396f * unit, 250f * unit, 396f * unit, 262f * unit)
-                        lineTo(396f * unit, 422f * unit)
-                        lineTo(0f, 422f * unit)
-                        close()
-                    }
-                    drawPath(plate, Color.White)
-                }
-                FolderCardText(
-                    meta = meta,
-                    title = folder.name,
-                    fontScale = fontScale,
-                    scale = scale,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = (26f * scale).dp, top = (237f * scale).dp, end = (26f * scale).dp),
-                )
-                FolderPeople(
-                    faviconPath = faviconPath,
-                    count = folder.count,
-                    overlay = false,
-                    fontScale = fontScale,
-                    scale = scale,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(start = (24f * scale).dp, bottom = (34f * scale).dp),
-                )
-            }
-            FolderMenuPill(
-                pillScale = pillScale,
-                onMore = onMore,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = (205f * scale).dp, end = (21f * scale).dp),
+                content = {
+                    FolderArtwork(imagePath, artwork, Modifier.fillMaxSize())
+                },
+                above = {
+                    FolderGlassPanel(
+                        meta = meta,
+                        title = folder.name,
+                        faviconPath = faviconPath,
+                        count = folder.count,
+                        fontScale = fontScale,
+                        scale = scale,
+                        wash = panelWash,
+                        ink = InkOnLight,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(8.dp),
+                    )
+                    FolderGlassMenu(
+                        pillScale = pillScale,
+                        wash = Color.White.copy(alpha = 0.72f),
+                        ink = InkOnLight,
+                        onMore = onMore,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = (12f * scale).dp, end = (10f * scale).dp),
+                    )
+                },
             )
         }
     }
@@ -295,63 +294,28 @@ private fun FolderArtwork(
 }
 
 @Composable
-private fun FolderCardText(
-    meta: String,
-    title: String,
-    fontScale: Float,
-    scale: Float,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier) {
-        Text(
-            text = meta,
-            color = Color(0xFF6C6E75),
-            fontSize = (18f * fontScale).sp,
-            lineHeight = (24f * fontScale).sp,
-            fontWeight = FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height((10f * scale).dp))
-        Text(
-            text = title,
-            color = Color(0xFF111216),
-            fontSize = (25f * fontScale).sp,
-            lineHeight = (32f * fontScale).sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height((23f * scale).dp))
-        HorizontalDivider(
-            thickness = 1.dp,
-            color = Color(0xFFE4E4E8),
-        )
-    }
-}
-
-@Composable
-private fun OverlayGlassPanel(
+private fun FolderGlassPanel(
     meta: String,
     title: String,
     faviconPath: String?,
     count: Int,
     fontScale: Float,
     scale: Float,
+    wash: Color,
+    ink: Color,
+    luminance: GlassLuminance? = null,
     modifier: Modifier = Modifier,
 ) {
-    val luminance = rememberGlassLuminance(enabled = true)
-    val ink = adaptiveInk(luminance, Color.White)
     Column(
         modifier = modifier
             .fillMaxWidth()
             .glass(
                 shape = RoundedCornerShape(24.dp),
-                wash = adaptiveWash(luminance?.value ?: 0.5f),
+                wash = wash,
                 styleOverride = GlassSettings.style,
                 luminance = luminance,
             )
-            .glassReadabilityWash(luminance)
+            .then(if (luminance == null) Modifier else Modifier.glassReadabilityWash(luminance))
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Text(
@@ -376,28 +340,28 @@ private fun OverlayGlassPanel(
         Spacer(Modifier.height((12f * scale).dp))
         HorizontalDivider(
             thickness = 1.dp,
-            color = ink.copy(alpha = 0.18f),
+            color = ink.copy(alpha = 0.12f),
         )
         Spacer(Modifier.height((12f * scale).dp))
         FolderPeople(
             faviconPath = faviconPath,
             count = count,
-            overlay = true,
             fontScale = fontScale,
             scale = scale,
-            overlayInk = ink,
+            ink = ink,
         )
     }
 }
 
 @Composable
-private fun OverlayMenuPill(
+private fun FolderGlassMenu(
     pillScale: Float,
+    wash: Color,
+    ink: Color,
     onMore: () -> Unit,
+    luminance: GlassLuminance? = null,
     modifier: Modifier = Modifier,
 ) {
-    val luminance = rememberGlassLuminance(enabled = true)
-    val ink = adaptiveInk(luminance, Color.White)
     Box(
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
@@ -409,11 +373,11 @@ private fun OverlayMenuPill(
                 .size(width = (53f * pillScale).dp, height = (37f * pillScale).dp)
                 .glass(
                     shape = RoundedCornerShape((19f * pillScale).dp),
-                    wash = adaptiveWash(luminance?.value ?: 0.5f),
+                    wash = wash,
                     styleOverride = GlassSettings.style,
                     luminance = luminance,
                 )
-                .glassReadabilityWash(luminance),
+                .then(if (luminance == null) Modifier else Modifier.glassReadabilityWash(luminance)),
             contentAlignment = Alignment.Center,
         ) {
             Column(
@@ -451,10 +415,9 @@ private fun Modifier.glassReadabilityWash(luminance: GlassLuminance?): Modifier 
 private fun FolderPeople(
     faviconPath: String?,
     count: Int,
-    overlay: Boolean,
     fontScale: Float,
     scale: Float,
-    overlayInk: Color = Color.Unspecified,
+    ink: Color,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -475,7 +438,7 @@ private fun FolderPeople(
                     .clip(CircleShape)
                     .border(
                         width = 2.dp,
-                        color = if (overlay) overlayInk.copy(alpha = 0.34f) else Color(0xFFEEF0F4),
+                        color = ink.copy(alpha = 0.34f),
                         shape = CircleShape,
                     ),
             )
@@ -485,64 +448,21 @@ private fun FolderPeople(
                 modifier = Modifier
                     .size(avatarSize)
                     .clip(CircleShape)
-                    .background(if (overlay) overlayInk.copy(alpha = 0.18f) else Color(0xFFF0F1F4))
+                    .background(ink.copy(alpha = 0.18f))
                     .border(
                         width = 2.dp,
-                        color = if (overlay) overlayInk.copy(alpha = 0.22f) else Color(0xFFEEF0F4),
+                        color = ink.copy(alpha = 0.22f),
                         shape = CircleShape,
                     ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = "+${(count - 1).coerceAtMost(99)}",
-                    color = if (overlay) overlayInk else Color(0xFF575960),
+                    color = ink,
                     fontSize = (15f * fontScale).sp,
                     lineHeight = (18f * fontScale).sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun FolderMenuPill(
-    pillScale: Float,
-    onMore: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape((19f * pillScale).dp)
-    Box(
-        modifier = modifier
-            .size(width = (53f * pillScale).dp, height = (37f * pillScale).dp)
-            .shadow(
-                elevation = (9f * pillScale).dp,
-                shape = shape,
-                clip = false,
-                ambientColor = Color(0x1F202F49),
-                spotColor = Color(0x1F202F49),
-            )
-            .clip(shape)
-            .background(Color.White)
-            .border(
-                width = 1.dp,
-                color = Color.White,
-                shape = shape,
-            )
-            .clickable(onClick = onMore),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy((4f * pillScale).dp),
-        ) {
-            repeat(2) {
-                Box(
-                    modifier = Modifier
-                        .size((3.2f * pillScale).dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF55565C)),
                 )
             }
         }

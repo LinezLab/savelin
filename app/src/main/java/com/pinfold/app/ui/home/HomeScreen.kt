@@ -207,6 +207,7 @@ fun HomeScreen(
                     FolderCardsRow(
                         folders = folderCards,
                         style = settings.homeFolderCardStyle,
+                        reduceTransparency = settings.reduceTransparency,
                         onOpen = { folder ->
                             folder.bookmarks.firstOrNull()?.let { latest ->
                                 DiagnosticsLog.uiAction("Home", "Open website card")
