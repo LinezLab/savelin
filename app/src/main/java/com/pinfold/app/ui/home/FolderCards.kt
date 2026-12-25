@@ -2,6 +2,7 @@ package com.pinfold.app.ui.home
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,10 +32,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -52,6 +57,35 @@ import java.io.File
 
 private const val IMAGE_COUNT = 5
 private const val IMAGE_ROTATE_MILLIS = 5_000L
+private const val LIGHT_CARD_WIDTH = 416f
+private const val LIGHT_CARD_HEIGHT = 442f
+private const val OVERLAY_CARD_WIDTH = 395f
+private const val OVERLAY_CARD_HEIGHT = 422f
+private const val INNER_CARD_WIDTH = 396f
+
+private val LightArtworkFallback = Brush.verticalGradient(
+    listOf(Color(0xFFD9DCE4), Color(0xFFECEFF5)),
+)
+private val OverlayArtworkFallback = Brush.verticalGradient(
+    listOf(Color(0xFF343A45), Color(0xFF101216)),
+)
+
+/** The frosted image is fully visible below 56%; above 38% the original stays sharp. */
+private val OverlayArtworkMask = Brush.verticalGradient(
+    0.0f to Color.Transparent,
+    0.36f to Color.Transparent,
+    0.56f to Color.Black,
+    1.0f to Color.Black,
+)
+
+/** Transparent through the middle of the card, then deepening to #062030. */
+private val OverlayShade = Brush.verticalGradient(
+    0.0f to Color.Transparent,
+    0.45f to Color.Transparent,
+    0.58f to Color(0x57062030),
+    0.74f to Color(0xAD062030),
+    1.0f to Color(0xC2062030),
+)
 
 internal fun folderImagePaths(folder: BookmarkFolder): List<String> =
     folder.bookmarks.asSequence()
@@ -113,10 +147,14 @@ private fun FolderCard(
     onMore: () -> Unit,
 ) {
     val context = LocalContext.current
-    val height = width * 1.066f
-    val scale = width.value / 396f
-    val shape = RoundedCornerShape(34.dp * scale.coerceAtLeast(0.82f))
     val overlay = style == "OVERLAY"
+    val scale = width.value / (if (overlay) OVERLAY_CARD_WIDTH else LIGHT_CARD_WIDTH)
+    val height = ((if (overlay) OVERLAY_CARD_HEIGHT else LIGHT_CARD_HEIGHT) * scale).dp
+    val fontScale = scale.coerceAtLeast(0.86f)
+    val pillScale = scale.coerceAtLeast(0.86f)
+    val outerRadius = (if (overlay) 36f else 46f) * scale
+    val outerShape = RoundedCornerShape(outerRadius.dp)
+    val imageShape = RoundedCornerShape((36f * scale).dp)
     val images = remember(folder.bookmarks) { folderImagePaths(folder) }
     val imagesKey = images.joinToString("|")
     var imageIndex by remember(folder.host, imagesKey) { mutableStateOf(0) }
@@ -136,148 +174,293 @@ private fun FolderCard(
     }
     val now = remember(folder.latestAddedAt) { System.currentTimeMillis() }
     val meta = "${relativeAge(folder.latestAddedAt, now)}  •  ${folder.count} active"
-    val bodyStart = 0.52f
-    val bodyHeight = height * (1f - bodyStart)
-    val pad = 24.dp * scale
-    val moreHeight = 36.dp * scale.coerceAtLeast(0.82f)
-    val moreWidth = 52.dp * scale.coerceAtLeast(0.82f)
+    val artwork = if (overlay) OverlayArtworkFallback else LightArtworkFallback
 
     Box(
         modifier = Modifier
             .width(width)
             .height(height)
-            .clip(shape)
+            .then(
+                if (overlay) Modifier
+                else Modifier.shadow(
+                    elevation = (16f * scale).dp,
+                    shape = outerShape,
+                    clip = false,
+                    ambientColor = Color(0x17202F49),
+                    spotColor = Color(0x17202F49),
+                ),
+            )
+            .clip(outerShape)
+            .then(if (overlay) Modifier else Modifier.background(Color.White))
             .clickable(onClick = onOpen),
     ) {
-        if (imagePath != null) {
-            Crossfade(
-                targetState = imagePath,
-                animationSpec = tween(900),
-                label = "folder-card-image",
-            ) { path ->
-                AsyncImage(
-                    model = ImageRequest.Builder(context).data(SealedFile(File(path))).build(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+        if (overlay) {
+            FolderArtwork(imagePath, artwork, Modifier.fillMaxSize())
+            if (imagePath != null) {
+                // Sharp at the top, progressively blurred through the lower half. The gradient
+                // mask is what makes the transition seamless rather than a visible blur line.
+                FolderArtwork(
+                    imagePath = imagePath,
+                    fallback = artwork,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .blur((8f * scale).dp)
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(brush = OverlayArtworkMask, blendMode = BlendMode.DstIn)
+                        },
                 )
             }
-        } else {
-            Box(
+            Box(Modifier.fillMaxSize().background(OverlayShade))
+            FolderCardText(
+                meta = meta,
+                title = folder.name,
+                overlay = true,
+                fontScale = fontScale,
+                scale = scale,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            if (overlay) listOf(Color(0xFF343A45), Color(0xFF101216))
-                            else listOf(Color(0xFFD9DCE4), Color(0xFFECEFF5)),
-                        ),
-                    ),
+                    .fillMaxWidth()
+                    .padding(start = (26f * scale).dp, top = (237f * scale).dp, end = (26f * scale).dp),
             )
-        }
-
-        if (overlay) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.02f),
-                            0.34f to Color.Black.copy(alpha = 0.12f),
-                            0.64f to Color.Black.copy(alpha = 0.56f),
-                            1.0f to Color.Black.copy(alpha = 0.86f),
-                        ),
-                    ),
-            )
-        } else {
-            // Light card: a clean white plate holds the metadata and title while the image stays
-            // full-bleed behind the rounded top edge.
-            Box(
+            FolderPeople(
+                faviconPath = faviconPath,
+                count = folder.count,
+                overlay = true,
+                fontScale = fontScale,
+                scale = scale,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .height(bodyHeight)
-                    .background(Color(0xFFFCFCFD)),
+                    .padding(start = (24f * scale).dp, bottom = (34f * scale).dp),
+            )
+            FolderMenuPill(
+                overlay = true,
+                pillScale = pillScale,
+                onMore = onMore,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = (16f * scale).dp, end = (15f * scale).dp),
+            )
+        } else {
+            // Light card: the white outer plate frames an inset image. The content plate rises
+            // from the bottom and notches down around the pill at the right edge.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding((10f * scale).dp)
+                    .clip(imageShape),
+            ) {
+                FolderArtwork(imagePath, artwork, Modifier.fillMaxSize())
+                Canvas(Modifier.matchParentSize()) {
+                    val unit = size.width / INNER_CARD_WIDTH
+                    val plate = Path().apply {
+                        moveTo(0f, 232f * unit)
+                        cubicTo(0f, 217f * unit, 10f * unit, 209f * unit, 24f * unit, 209f * unit)
+                        lineTo(302f * unit, 209f * unit)
+                        cubicTo(324f * unit, 209f * unit, 318f * unit, 242f * unit, 342f * unit, 242f * unit)
+                        lineTo(378f * unit, 242f * unit)
+                        cubicTo(390f * unit, 242f * unit, 396f * unit, 250f * unit, 396f * unit, 262f * unit)
+                        lineTo(396f * unit, 422f * unit)
+                        lineTo(0f, 422f * unit)
+                        close()
+                    }
+                    drawPath(plate, Color.White)
+                }
+                FolderCardText(
+                    meta = meta,
+                    title = folder.name,
+                    overlay = false,
+                    fontScale = fontScale,
+                    scale = scale,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = (26f * scale).dp, top = (237f * scale).dp, end = (26f * scale).dp),
+                )
+                FolderPeople(
+                    faviconPath = faviconPath,
+                    count = folder.count,
+                    overlay = false,
+                    fontScale = fontScale,
+                    scale = scale,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = (24f * scale).dp, bottom = (34f * scale).dp),
+                )
+            }
+            FolderMenuPill(
+                overlay = false,
+                pillScale = pillScale,
+                onMore = onMore,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = (205f * scale).dp, end = (21f * scale).dp),
             )
         }
+    }
+}
 
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .height(bodyHeight)
-                .padding(start = pad, end = pad, bottom = 20.dp * scale),
-        ) {
-            Spacer(Modifier.height(8.dp * scale))
-            Text(
-                text = meta,
-                color = if (overlay) Color(0xFFE7EBF2) else Color(0xFF6B6D75),
-                fontSize = (17.4f * scale.coerceAtLeast(0.86f)).sp,
-                lineHeight = (22f * scale.coerceAtLeast(0.86f)).sp,
-                fontWeight = FontWeight.Normal,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+@Composable
+private fun FolderArtwork(
+    imagePath: String?,
+    fallback: Brush,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    if (imagePath == null) {
+        Box(modifier.background(fallback))
+        return
+    }
+    Crossfade(
+        targetState = imagePath,
+        animationSpec = tween(900),
+        label = "folder-card-image",
+        modifier = modifier,
+    ) { path ->
+        AsyncImage(
+            model = ImageRequest.Builder(context).data(SealedFile(File(path))).build(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+@Composable
+private fun FolderCardText(
+    meta: String,
+    title: String,
+    overlay: Boolean,
+    fontScale: Float,
+    scale: Float,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        Text(
+            text = meta,
+            color = if (overlay) Color(0xFFEEF2F8) else Color(0xFF6C6E75),
+            fontSize = (18f * fontScale).sp,
+            lineHeight = (24f * fontScale).sp,
+            fontWeight = FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height((10f * scale).dp))
+        Text(
+            text = title,
+            color = if (overlay) Color.White else Color(0xFF111216),
+            fontSize = (25f * fontScale).sp,
+            lineHeight = (32f * fontScale).sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height((23f * scale).dp))
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = if (overlay) Color.White.copy(alpha = 0.18f) else Color(0xFFE4E4E8),
+        )
+    }
+}
+
+@Composable
+private fun FolderPeople(
+    faviconPath: String?,
+    count: Int,
+    overlay: Boolean,
+    fontScale: Float,
+    scale: Float,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val avatarSize = (42f * fontScale).dp
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy((-12f * scale).dp),
+    ) {
+        if (faviconPath != null) {
+            AsyncImage(
+                model = ImageRequest.Builder(context).data(SealedFile(File(faviconPath))).build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(avatarSize)
+                    .clip(CircleShape)
+                    .border(
+                        width = 2.dp,
+                        color = if (overlay) Color.White.copy(alpha = 0.34f) else Color(0xFFEEF0F4),
+                        shape = CircleShape,
+                    ),
             )
-            Spacer(Modifier.height(4.dp * scale))
-            Text(
-                text = folder.name,
-                color = if (overlay) Color.White else Color(0xFF101114),
-                fontSize = (25f * scale.coerceAtLeast(0.88f)).sp,
-                lineHeight = (30f * scale.coerceAtLeast(0.88f)).sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(12.dp * scale))
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = if (overlay) Color.White.copy(alpha = 0.28f) else Color(0xFFE6E7EB),
-            )
-            Spacer(Modifier.weight(1f))
-            Row(
-                modifier = Modifier.fillMaxWidth().height(44.dp * scale.coerceAtLeast(0.82f)),
-                verticalAlignment = Alignment.CenterVertically,
+        }
+        if (count > 1) {
+            Box(
+                modifier = Modifier
+                    .size(avatarSize)
+                    .clip(CircleShape)
+                    .background(if (overlay) Color.White.copy(alpha = 0.18f) else Color(0xFFF0F1F4))
+                    .border(
+                        width = 2.dp,
+                        color = if (overlay) Color.White.copy(alpha = 0.22f) else Color(0xFFEEF0F4),
+                        shape = CircleShape,
+                    ),
+                contentAlignment = Alignment.Center,
             ) {
-                if (faviconPath != null) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(context).data(SealedFile(File(faviconPath))).build(),
-                        contentDescription = folder.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(42.dp * scale.coerceAtLeast(0.82f))
-                            .clip(CircleShape)
-                            .border(2.dp, if (overlay) Color.White.copy(alpha = 0.35f) else Color(0xFFEDEEF2), CircleShape),
-                    )
-                }
+                Text(
+                    text = "+${(count - 1).coerceAtMost(99)}",
+                    color = if (overlay) Color.White else Color(0xFF575960),
+                    fontSize = (15f * fontScale).sp,
+                    lineHeight = (18f * fontScale).sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                )
             }
         }
+    }
+}
 
-        // The little pill from the reference sits on the seam between the photo and the plate.
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = height * 0.485f, end = 14.dp * scale)
-                .size(moreWidth, moreHeight)
-                .shadow(10.dp, CircleShape, clip = false)
-                .clip(CircleShape)
-                .background(
-                    if (overlay) Color.White.copy(alpha = 0.15f) else Color.White,
-                )
-                .border(
-                    1.dp,
-                    if (overlay) Color.White.copy(alpha = 0.22f) else Color.White,
-                    CircleShape,
-                )
-                .clickable(onClick = onMore),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "•••",
-                color = if (overlay) Color.White else Color(0xFF55565C),
-                fontSize = (18f * scale.coerceAtLeast(0.82f)).sp,
-                lineHeight = (18f * scale.coerceAtLeast(0.82f)).sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.sp,
+@Composable
+private fun FolderMenuPill(
+    overlay: Boolean,
+    pillScale: Float,
+    onMore: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape((19f * pillScale).dp)
+    Box(
+        modifier = modifier
+            .size(width = (53f * pillScale).dp, height = (37f * pillScale).dp)
+            .then(
+                if (overlay) Modifier
+                else Modifier.shadow(
+                    elevation = (9f * pillScale).dp,
+                    shape = shape,
+                    clip = false,
+                    ambientColor = Color(0x1F202F49),
+                    spotColor = Color(0x1F202F49),
+                ),
             )
+            .clip(shape)
+            .background(if (overlay) Color.White.copy(alpha = 0.14f) else Color.White)
+            .border(
+                width = 1.dp,
+                color = if (overlay) Color.White.copy(alpha = 0.20f) else Color.White,
+                shape = shape,
+            )
+            .clickable(onClick = onMore),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy((4f * pillScale).dp),
+        ) {
+            repeat(2) {
+                Box(
+                    modifier = Modifier
+                        .size((3.2f * pillScale).dp)
+                        .clip(CircleShape)
+                        .background(if (overlay) Color.White else Color(0xFF55565C)),
+                )
+            }
         }
     }
 }
