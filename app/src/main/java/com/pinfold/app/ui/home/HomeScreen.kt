@@ -109,6 +109,9 @@ fun HomeScreen(
     val distinctItems = remember(items) { items.distinctBy { it.bookmark.id } }
     val query by viewModel.searchQuery.collectAsState()
     val searchActive by viewModel.searchActive.collectAsState()
+    val folderCards = remember(distinctItems) {
+        if (privateOnly) emptyList() else groupBookmarksByFolder(distinctItems)
+    }
     val reminderIds by viewModel.reminderIds.collectAsState()
     val context = LocalContext.current
     val vaultGridState = remember { LazyStaggeredGridState() }
@@ -198,6 +201,24 @@ fun HomeScreen(
                     color = clear.ink,
                     modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp),
                 )
+            }
+            if (!searchActive && query.isBlank() && settings.showHomeFolderCards && folderCards.isNotEmpty()) {
+                item(span = StaggeredGridItemSpan.FullLine, key = "folder-cards") {
+                    FolderCardsRow(
+                        folders = folderCards,
+                        style = settings.homeFolderCardStyle,
+                        onOpen = { folder ->
+                            folder.bookmarks.firstOrNull()?.let { latest ->
+                                DiagnosticsLog.uiAction("Home", "Open website card")
+                                viewModel.recordOpen(latest.bookmark)
+                                onOpen(latest)
+                            }
+                        },
+                        onMore = { folder ->
+                            folder.bookmarks.firstOrNull()?.let { latest -> quickMenu = latest }
+                        },
+                    )
+                }
             }
             items(distinctItems, key = { "bookmark-${it.bookmark.id}" }, contentType = { "bookmark" }) { item ->
                 BookmarkCard(

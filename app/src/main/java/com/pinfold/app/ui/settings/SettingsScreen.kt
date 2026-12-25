@@ -213,6 +213,12 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
                     SettingsRow(AppIcons.Hide, Candy.Grape, "Hide icons and title on posters", trailing = {
                         GlassSwitch(settings.hidePosterBranding, onChange = { viewModel.setSetting("hidePosterBranding", it) })
                     })
+                    SettingsDivider()
+                    SettingsChoiceRow(AppIcons.Appearance, Candy.Grape, "Folder card style", settings.homeFolderCardStyle, listOf("LIGHT", "OVERLAY")) { viewModel.setSetting("homeFolderCardStyle", it) }
+                    SettingsDivider()
+                    SettingsRow(AppIcons.Hide, Candy.Bubblegum, "Show folder cards", trailing = {
+                        GlassSwitch(settings.showHomeFolderCards, onChange = { viewModel.setSetting("showHomeFolderCards", it) })
+                    })
                 }
                 SettingsDetailGroup("Effects", CategoryAccent.Appearance) {
                     SettingsRow(AppIcons.Appearance, Candy.Bubblegum, "Artwork background", trailing = {
