@@ -204,13 +204,6 @@ fun BackdropEffectScope.adaptiveGlassEffects(
     )
 }
 
-/**
- * The user's glass with its filters set aside: while Adaptive luminance is on, frost, colour,
- * brightness and tint are the luminance's to set, so the presets' values for them are not applied
- * (the lens and rim light, which are shape, stay).
- */
-val GlassStyle.adaptiveBase: GlassStyle get() = copy(blur = 1f, saturation = 1.5f, brightness = 0f, tint = 1f)
-
 /** The thin wash over adaptive glass: milk over light, smoke over dark. */
 fun adaptiveWash(luminance: Float): Color {
     val l = signed(luminance.coerceIn(0f, 1f))

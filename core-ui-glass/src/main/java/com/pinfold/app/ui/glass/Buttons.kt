@@ -151,7 +151,9 @@ private fun Modifier.glassControl(
             }
         }
     }
-    val style = styleOverride ?: if (around != null) GlassSettings.style.adaptiveBase else GlassSettings.style
+    // The user's glass material always drives the frost, tint and rim; adaptive luminance only
+    // layers its light/dark response on top, so changing the material is visibly reflected here.
+    val style = styleOverride ?: GlassSettings.style
     // a toast surface answers the toast's fixed reading, not a recorded one (no layer to restore)
     val toastLum = toastLuminance
     val toastStyle = GlassSettings.style
@@ -208,7 +210,7 @@ private fun Modifier.glassControl(
                         drawRect(t, blendMode = BlendMode.Hue)
                         drawRect(t.copy(alpha = if (candyBase) 0.8f else 0.75f))
                     } else if (around != null && adaptWash) {
-                        drawRect(adaptiveWash(around.value).let { it.copy(alpha = it.alpha * 0.7f) })
+                        drawRect(adaptiveWash(around.value).let { it.copy(alpha = it.alpha * 0.7f) }.glassTint(style))
                     }
                     if (surface.isSpecified) drawRect(surface.glassTint(style))
                     // read here, while drawing, so a colour animating in changes pixels and recomposes nothing
@@ -268,7 +270,7 @@ fun Modifier.glassBar(shape: Shape = ChromeCapsule, surface: Color = Color.Unspe
     val scope = rememberCoroutineScope()
     val highlight = remember(scope) { InteractiveHighlight(scope) }
     val around = rememberSurroundLuminance()
-    val style = if (around != null) GlassSettings.style.adaptiveBase else GlassSettings.style
+    val style = GlassSettings.style
     return this
         .then(around?.modifier ?: Modifier)
         .drawBackdrop(
@@ -288,7 +290,7 @@ fun Modifier.glassBar(shape: Shape = ChromeCapsule, surface: Color = Color.Unspe
             },
             layerBlock = { liquidPressTransform(highlight) },
             onDrawSurface = {
-                if (around != null) drawRect(adaptiveWash(around.value).let { it.copy(alpha = it.alpha * 0.7f) })
+                if (around != null) drawRect(adaptiveWash(around.value).let { it.copy(alpha = it.alpha * 0.7f) }.glassTint(style))
                 if (surface.isSpecified) drawRect(surface.glassTint(style))
             },
         )

@@ -615,7 +615,7 @@ private fun OverlayOpenText(
     val buttonWidth = with(LocalDensity.current) {
         maxOf(textLayout.size.width.toDp() + 24.dp, DETAIL_GLYPH_BUTTON_SIZE + 32.dp)
     }
-    val ink = clear.onGlass
+    val ink = OPEN_TEXT_COLOR
     GlassPill(
         onClick = onClick,
         onLongClick = onLongClick,

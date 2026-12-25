@@ -82,7 +82,7 @@ fun Modifier.glass(
     // from what is around it. It keeps its own wash: what is written on it is in the theme's ink.
     val around = rememberSurroundLuminance()
     if (around != null && styleOverride == null) {
-        val base = style.adaptiveBase.let { if (scaleByStyle) it else it.copy(blur = 1f, refractionHeight = 1f, refractionAmount = 1f) }
+        val base = if (scaleByStyle) style else style.copy(blur = 1f, refractionHeight = 1f, refractionAmount = 1f)
         return clip(shape).then(around.modifier).drawBackdrop(
             backdrop = backdrop,
             shape = { shape },

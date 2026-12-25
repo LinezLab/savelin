@@ -86,7 +86,6 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         }
     }
     var driveMessage by remember { mutableStateOf("") }
-    var driveToken by remember { mutableStateOf(com.pinfold.app.backup.DriveTokenStore.load(context)) }
     var recoveryOpen by remember { mutableStateOf(false) }
     var restoreOpen by remember { mutableStateOf(false) }
     var restoreKey by remember { mutableStateOf("") }
@@ -275,104 +274,6 @@ fun SettingsScreen(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
             if (backupMessage.isNotBlank()) {
                 SettingsDivider()
                 SettingsRow(AppIcons.Info, Candy.Mint, "Last import", backupMessage, trailing = {})
-            }
-        }
-        }
-
-        SettingsCategory(
-            "Google Drive",
-            "Cloud backup and recovery",
-            expanded = openCategory == "Google Drive",
-            onToggle = { openCategory = if (openCategory == "Google Drive") null else "Google Drive" },
-        ) {
-            SettingsCard {
-            val host = context as? com.pinfold.app.sync.DriveSignInHost
-            val signIn = host?.driveSignIn
-            val currentToken = driveToken
-            SettingsRow(
-                AppIcons.Drive,
-                Candy.Sky,
-                "Google Drive",
-                when {
-                    currentToken == null -> "Not connected"
-                    currentToken.expiresAt > System.currentTimeMillis() -> "Connected"
-                    else -> "Session expired - sign in again"
-                },
-            ) {
-                when {
-                    signIn == null -> driveMessage = "Sign-in is unavailable in this screen"
-                    else -> signIn.signIn { result ->
-                        when (result) {
-                            is com.pinfold.app.sync.SignInResult.Success -> {
-                                driveToken = com.pinfold.app.backup.DriveToken(
-                                    result.token,
-                                    System.currentTimeMillis() + 55L * 60 * 1000,
-                                )
-                                viewModel.onDriveSignedIn(result.token) { driveMessage = it }
-                            }
-                            is com.pinfold.app.sync.SignInResult.Cancelled ->
-                                driveMessage = "Sign-in cancelled (code ${result.code})"
-                            is com.pinfold.app.sync.SignInResult.Failure ->
-                                driveMessage = result.message
-                        }
-                    }
-                }
-            }
-            SettingsDivider()
-            SettingsRow(AppIcons.Refetch, Candy.Mint, "Back up now", "Encrypted snapshot to Drive") {
-                viewModel.backupNow { driveMessage = it }
-            }
-            SettingsDivider()
-            SettingsRow(AppIcons.Refetch, Candy.Tangerine, "Restore latest backup") {
-                if (driveToken == null) driveMessage = "Sign in to Google Drive first" else restoreOpen = true
-            }
-            SettingsDivider()
-            SettingsRow(AppIcons.Refetch, Candy.Sky, "Automatic backup", trailing = {
-                GlassSwitch(settings.driveAutoBackup, onChange = { viewModel.setSetting("driveAutoBackup", it) })
-            })
-            SettingsDivider()
-            SettingsRow(AppIcons.Wifi, Candy.Grape, "Wi-Fi only", trailing = {
-                GlassSwitch(settings.driveWifiOnly, onChange = { viewModel.setDriveWifiOnly(it) })
-            })
-            SettingsDivider()
-            SettingsRow(
-                AppIcons.KeyRound,
-                Candy.Grape,
-                "Recovery key",
-                if (recoveryText.isBlank()) "Not created yet" else "Kept in this device's Keystore",
-            ) {
-                recoveryText = runCatching { RecoveryKey.encode(AtRest.ensureBackupKey()) }.getOrDefault("")
-                if (recoveryText.isNotBlank()) recoveryOpen = true
-            }
-            SettingsDivider()
-            SettingsRow(
-                AppIcons.History,
-                Candy.Lime,
-                "Last backup",
-                subtitle = buildString {
-                    append(
-                        if (settings.driveLastBackupAt > 0) {
-                            com.pinfold.app.backup.DriveBackupWorker.stamp(settings.driveLastBackupAt)
-                        } else {
-                            "Never"
-                        },
-                    )
-                    if (settings.driveLastBackupStatus.isNotBlank()) append(" · ").append(settings.driveLastBackupStatus)
-                },
-                trailing = {},
-            )
-            if (currentToken != null) {
-                SettingsDivider()
-                SettingsRow(AppIcons.Undo, Candy.Tomato, "Disconnect Google Drive") {
-                    viewModel.disconnectDrive()
-                    driveToken = null
-                    driveMessage = "Disconnected. Local data is untouched."
-                }
-            }
-            if (driveMessage.isNotBlank()) {
-                SizedBox(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
-                    Text(driveMessage, style = ClearType.Caption, color = theme.inkSoft)
-                }
             }
         }
         }

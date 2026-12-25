@@ -379,7 +379,7 @@ internal fun LiquidMorphSurface(
                         // adaptive blur: the button's clear glass frosts to a menu's as it opens, so rows read
                         // over a busy page (as MenuCard's), more over a bright page than a dark one, and a
                         // touch more while the glass is on the move
-                        morphEffects(if (adaptiveOn) style.adaptiveBase else style, luminance?.value ?: if (dark) 0.14f else 0.86f, dark, washIn(), g.motion, px(1.dp), if (adaptiveOn) aroundLum() else null)
+                        morphEffects(style, luminance?.value ?: if (dark) 0.14f else 0.86f, dark, washIn(), g.motion, px(1.dp), if (adaptiveOn) aroundLum() else null)
                         runtimeShaderEffect("LiquidMorphRefraction", LiquidRefractionShader, "content") {
                             setFloatUniform("offset", -padding, -padding)
                             // the button's own lens (12 / 24 dp at the user's style), a little livelier while it moves
@@ -406,7 +406,7 @@ internal fun LiquidMorphSurface(
                         val wash = when {
                             tint.isSpecified -> androidx.compose.ui.graphics.lerp(tint.copy(alpha = 0.75f), plain, w)
                             // the adaptive button's own wash at its end, the menu's as it opens
-                            adaptiveOn -> androidx.compose.ui.graphics.lerp(adaptiveWash(aroundLum()).let { it.copy(alpha = it.alpha * 0.7f) }, menuWash, w)
+                            adaptiveOn -> androidx.compose.ui.graphics.lerp(adaptiveWash(aroundLum()).let { it.copy(alpha = it.alpha * 0.7f) }.glassTint(style), menuWash, w)
                             else -> plain
                         }
                         surface.setFloatUniform("wash", wash.red, wash.green, wash.blue, wash.alpha)
@@ -432,10 +432,10 @@ internal fun LiquidMorphSurface(
                     shape = { androidx.compose.foundation.shape.CircleShape },
                     // exactly as GlassCircle draws itself, adaptive or not
                     effects = {
-                        if (adaptiveOn) adaptiveGlassEffects(style.adaptiveBase, aroundLum(), px(2.dp), px(12.dp), px(24.dp))
+                        if (adaptiveOn) adaptiveGlassEffects(style, aroundLum(), px(2.dp), px(12.dp), px(24.dp))
                         else glassEffects(style, px(2.dp), px(12.dp), px(24.dp))
                     },
-                    highlight = { glassHighlight(if (adaptiveOn) style.adaptiveBase else style) },
+                    highlight = { glassHighlight(style) },
                     shadow = null,
                     onDrawSurface = {
                         // as GlassCircle paints a tinted button, or its adaptive milk or smoke
@@ -443,7 +443,7 @@ internal fun LiquidMorphSurface(
                             drawRect(tint, blendMode = androidx.compose.ui.graphics.BlendMode.Hue)
                             drawRect(tint.copy(alpha = 0.75f))
                         } else if (adaptiveOn) {
-                            drawRect(adaptiveWash(aroundLum()).let { it.copy(alpha = it.alpha * 0.7f) })
+                            drawRect(adaptiveWash(aroundLum()).let { it.copy(alpha = it.alpha * 0.7f) }.glassTint(style))
                         }
                     },
                 ),
