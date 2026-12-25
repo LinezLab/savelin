@@ -1,6 +1,14 @@
 package com.pinfold.app.ui.settings
 
 import androidx.compose.foundation.OverscrollEffect
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.layout.onSizeChanged
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.pinfold.app.ui.glass.GlassComponent
+import com.pinfold.app.ui.glass.LocalBackdrop
+import com.pinfold.app.ui.glass.SavelinGlass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RadialGradientShader
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.text.font.FontWeight
@@ -452,8 +461,8 @@ fun SettingsSectionHeader(text: String) {
 }
 
 /**
- * A category navigation card: title on the leading edge, badge on the trailing edge, caption in a
- * band below. Tapping it opens that category's full screen, matching the reference flow.
+ * A category navigation card: title and badge over a wide pool of light, a bright beam, then the
+ * caption on a quiet navy (or pale) band. Tapping it opens that category's full screen.
  */
 @Composable
 fun SettingsCategory(
@@ -464,39 +473,88 @@ fun SettingsCategory(
     onClick: () -> Unit,
 ) {
     val theme = settingsColors
-    GlowCard(
-        accent = accent,
-        modifier = Modifier.fillMaxWidth().clip(NeonShape).clickable(onClick = onClick),
+    val dark = theme.dark
+    val shape = RoundedCornerShape(32.dp)
+    val base = if (dark) Color(0xFF12173A) else theme.cardTop
+    val top = lerpColor(base, accent, if (dark) 0.16f else 0.08f)
+    val hot = lerpColor(accent, Color.White, 0.85f)
+    val rim = Brush.verticalGradient(
+        listOf(
+            Color.White.copy(alpha = if (dark) 0.26f else 0.90f),
+            Color.White.copy(alpha = if (dark) 0.05f else 0.50f),
+        ),
+    )
+    // The card's own light is recorded as a layer, so the ribbon's glass has something to frost and bend.
+    val light = rememberLayerBackdrop()
+    val combined = rememberCombinedBackdrop(LocalBackdrop.current, light)
+    var seamY by remember { mutableStateOf(0) }
+    val lower = if (dark) Color(0xFF0E1130) else theme.cardBottom
+    Box(
+        Modifier.fillMaxWidth().clip(shape)
+            .border(1.dp, rim, shape)
+            .clickable(onClick = onClick),
     ) {
-        Row(
-            Modifier.fillMaxWidth().height(CardSeamY).padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                title,
-                style = ClearType.Title.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold),
-                color = theme.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Start,
-            )
-            GlowTile(categoryIcon, accent, size = 54.dp, glyph = 28.dp)
-        }
-        FadingHairline()
         Box(
-            Modifier.fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(theme.wellTop, theme.wellBottom)))
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-        ) {
-            Text(
-                subtitle.orEmpty(),
-                style = ClearType.Caption.copy(fontSize = 13.sp),
-                color = theme.inkSoft,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Modifier.matchParentSize().layerBackdrop(light).drawBehind {
+                drawRect(lower)
+                drawRect(top, size = size.copy(height = seamY.toFloat()))
+                val seam = Offset(size.width * 0.54f, seamY.toFloat())
+                fun pool(colors: List<Color>, radius: Float, squash: Float) =
+                    scale(scaleX = 1f, scaleY = squash, pivot = seam) {
+                        drawCircle(Brush.radialGradient(colors, seam, radius), radius, seam)
+                    }
+                pool(listOf(accent.copy(alpha = if (dark) 0.95f else 0.40f), Color.Transparent), size.width * 0.62f, 0.55f)
+                pool(listOf(hot, hot.copy(alpha = 0.45f), Color.Transparent), size.width * 0.34f, 0.32f)
+            },
+        )
+        CompositionLocalProvider(LocalBackdrop provides combined) {
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 108.dp)
+                        .onSizeChanged { seamY = it.height }
+                        .padding(horizontal = 24.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        title,
+                        style = ClearType.Title.copy(fontSize = 25.sp, fontWeight = FontWeight.Normal),
+                        color = theme.ink,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    GlowTile(categoryIcon, accent, size = 58.dp, glyph = 28.dp)
+                }
+                // The beam: a thin white-hot line that fades out at both ends.
+                val beam = if (dark) hot else accent
+                Box(
+                    Modifier.fillMaxWidth().height(2.dp).background(
+                        Brush.horizontalGradient(
+                            listOf(Color.Transparent, beam.copy(alpha = 0.6f), beam, beam.copy(alpha = 0.6f), Color.Transparent),
+                        ),
+                    ),
+                )
+                // The ribbon wears the app's liquid glass, so the main glass settings drive it.
+                Box(
+                    Modifier.fillMaxWidth()
+                        .then(
+                            SavelinGlass.modifierFor(
+                                GlassComponent.SETTINGS_SURFACES,
+                                RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp),
+                            ),
+                        )
+                        .padding(horizontal = 24.dp, vertical = 18.dp),
+                ) {
+                    Text(
+                        subtitle.orEmpty(),
+                        style = ClearType.Caption.copy(fontSize = 14.sp),
+                        color = theme.inkSoft,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }
